@@ -32,8 +32,14 @@ export function SemanticTable({ n, renderChild }) {
           }
         : {})}
     >
-      {cell && label(p.text ?? p.label)}
-      {n.children.map(renderChild)}
+      {cell ? (
+        <div className="cell-content">
+          {label(p.text ?? p.label)}
+          {n.children.map(renderChild)}
+        </div>
+      ) : (
+        n.children.map(renderChild)
+      )}
     </Tag>
   );
 }

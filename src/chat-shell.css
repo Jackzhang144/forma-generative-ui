@@ -658,25 +658,8 @@
 .chat-main .generating i {
   background: #d8d8d8;
 }
-.generated {
-  color: #26242c;
-}
-.generated
-  > .part:is(
-    .part-heading,
-    .part-caption,
-    .part-text,
-    .part-markdown,
-    .part-list,
-    .part-label,
-    .part-title
-  ) {
-  color: var(--fg);
-}
-.generated
-  > .part:is(.part-text, .part-markdown, .part-caption)
-  > :first-child {
-  color: var(--secondary);
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .chat-main .generating i { animation: none; }
 }
 @media (max-width: 767.98px) {
   .shell .chat-rail,
@@ -989,6 +972,6 @@
 .generated .svg-code {
   color: #ededed;
 }
-.vector-panel .svg-preview {
-  max-height: 380px;
+.svg-figure .svg-preview {
+  max-height: none;
 }

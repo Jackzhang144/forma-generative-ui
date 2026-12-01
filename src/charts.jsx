@@ -2,6 +2,7 @@ import React, { useId } from "react";
 import { Play, Pause, Activity } from "lucide-react";
 import { palette, toneColor } from "./icons";
 import { svgPicture } from "./svg";
+import { surface } from "./variants";
 import { validUrl } from "./more-widgets";
 
 const hues = Object.values(palette);
@@ -246,7 +247,7 @@ export function Donut({ p, pie = false }) {
             cy="50"
             r={radius}
             fill="none"
-            stroke="#e9e7ed"
+            stroke="var(--ref-soft)"
             strokeWidth={width}
           />
           {items.map((v, i) => {
@@ -277,7 +278,7 @@ export function Donut({ p, pie = false }) {
               textAnchor="middle"
               fontSize="11"
               fontWeight="600"
-              fill="#393641"
+              fill="var(--ref-ink)"
             >
               {fmt(total)}
             </text>
@@ -320,7 +321,10 @@ export function Vector({ p }) {
     const picture = typeof markup === "string" ? svgPicture(markup, p) : null;
     const src = picture?.src || validUrl(p.src, true);
     return (
-      <figure className="vector-panel">
+      <figure
+        className="vector-panel svg-figure"
+        style={{ width: surface(p).width, maxWidth: "100%" }}
+      >
         {src ? (
           <img
             className="svg-preview"
@@ -331,7 +335,7 @@ export function Vector({ p }) {
         ) : (
           <p role="status">SVG 源码格式不完整，无法预览。</p>
         )}
-        {p.label && <figcaption>{p.label}</figcaption>}
+        {p.caption && <figcaption>{p.caption}</figcaption>}
       </figure>
     );
   }

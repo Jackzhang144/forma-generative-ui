@@ -1,5 +1,5 @@
 {
-  "card": "Panel with children. title, subtitle?, icon?, tone?, theme light/dark, variant outline/soft/plain/tinted, radius, padding, gap.",
+  "card": "Panel with children. title?, subtitle?, icon?, tone?, theme light/dark, variant outline/soft/plain/tinted, radius, padding, gap.",
   "section": "Labeled content section, title?, subtitle?. Children.",
   "grid": "Responsive equal-width columns. columns 1..4, gap (number or small/normal/large). Children may specify span.",
   "row": "Wrapping horizontal flex layout of children; align? (start, center), gap?.",
@@ -22,7 +22,7 @@
   "progress": "Labeled progress bar. label, value, max?, unit?, tone?.",
   "code": "Code sample. language?, code (string).",
   "math": "KaTeX equation. latex (use JSON escaping), caption?.",
-  "slider": "Range control. label, bind, min, max, step, default, unit?, digits?, marks (numbers or {value,label}), disabled?.",
+  "slider": "Range control. label, bind, min, max, step, default, unit?, digits?, showLabel?, showValue?, marks (numbers or {value,label}), disabled?.",
   "number": "Numeric input. label, bind, default, min?, max?, step?, unit?.",
   "input": "Text input. label, bind, default? (string), placeholder?.",
   "select": "Dropdown. label, bind, options (strings or {label,value}), default, searchable?, clearable?, disabled?.",

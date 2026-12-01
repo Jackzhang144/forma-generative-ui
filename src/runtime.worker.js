@@ -326,6 +326,7 @@ self.onmessage = ({ data }) => {
     }
     self.postMessage({
       revision,
+      settled: data.settled,
       roots,
       defaults,
       warnings: [...warnings].slice(0, 8),

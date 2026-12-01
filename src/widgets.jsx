@@ -40,7 +40,7 @@ const opts = (p) =>
 const toneName = (v) =>
   ["blue", "teal", "amber", "rose", "green", "violet"].includes(v)
     ? v
-    : "violet";
+    : "neutral";
 function SvgCode({ picture, source }) {
   const [preview, setPreview] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -260,52 +260,42 @@ function CardFrame({ p, kids, reset, canReset }) {
         (p.variant === "tinted" ? " tinted-card" : "") +
         (expanded ? " expanded-card" : "")
       }
-      style={
-        expanded
-          ? undefined
-          : {
-              borderRadius: surface(p).borderRadius,
-              maxWidth: surface(p).maxWidth,
-            }
-      }
+      style={expanded ? undefined : surface(p)}
     >
-      <header className="widget-head">
-        <div className="widget-icon">
-          <Glyph name={p.icon || "layers"} size={21} />
-        </div>
-        <div>
-          <h2>{str(p.title) || "交互卡片"}</h2>
-          {p.subtitle && <small>{str(p.subtitle)}</small>}
-        </div>
-        <div className="widget-tools">
-          {canReset && (
-            <button
-              type="button"
-              className="icon-button"
-              title="重置参数"
-              aria-label="重置参数"
-              onClick={reset}
-            >
-              <RotateCcw size={16} />
-            </button>
-          )}
+      <div className="widget-content" style={{ gap: surface(p).gap }}>
+        {(p.title || p.subtitle) && (
+          <header className="widget-head">
+            {p.icon && <Glyph name={p.icon} size={18} />}
+            <div>
+              {p.title && <h2>{str(p.title)}</h2>}
+              {p.subtitle && <small>{str(p.subtitle)}</small>}
+            </div>
+          </header>
+        )}
+        {kids}
+      </div>
+      <div className="widget-tools">
+        {canReset && (
           <button
             type="button"
             className="icon-button"
-            aria-label={expanded ? "退出展开" : "展开卡片"}
-            title={expanded ? "退出展开" : "展开卡片"}
-            aria-pressed={expanded}
-            onClick={() => set(!expanded)}
+            title="重置参数"
+            aria-label="重置参数"
+            onClick={reset}
           >
-            {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            <RotateCcw size={16} />
           </button>
-        </div>
-      </header>
-      <div
-        className="widget-content"
-        style={{ gap: surface(p).gap, padding: surface(p).padding }}
-      >
-        {kids}
+        )}
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={expanded ? "退出展开" : "展开卡片"}
+          title={expanded ? "退出展开" : "展开卡片"}
+          aria-pressed={expanded}
+          onClick={() => set(!expanded)}
+        >
+          {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </button>
       </div>
     </div>
   );
@@ -493,7 +483,7 @@ function Part({ n, ctx }) {
       break;
     case "caption":
       view = (
-        <small className="node-caption" style={textStyle(p)}>
+        <small className="node-caption" style={textStyle(p, "caption")}>
           {str(p.text)}
           {kids}
         </small>
@@ -602,7 +592,9 @@ function Part({ n, ctx }) {
             <thead>
               <tr>
                 {(Array.isArray(p.columns) ? p.columns : []).map((v, i) => (
-                  <th key={i}>{str(v)}</th>
+                  <th key={i}>
+                    <div className="cell-content">{str(v)}</div>
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -610,7 +602,9 @@ function Part({ n, ctx }) {
               {(Array.isArray(p.rows) ? p.rows : []).map((r, i) => (
                 <tr key={i}>
                   {(Array.isArray(r) ? r : []).map((v, j) => (
-                    <td key={j}>{str(v)}</td>
+                    <td key={j}>
+                      <div className="cell-content">{str(v)}</div>
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -666,13 +660,17 @@ function Part({ n, ctx }) {
           : Math.min(4, String(p.step ?? 1).split(".")[1]?.length || 0);
       view = (
         <label className="range-control">
-          <span>
-            <b>{str(p.label)}</b>
-            <output>
-              {v.toFixed(digits)}
-              {p.unit && <em> {str(p.unit)}</em>}
-            </output>
-          </span>
+          {((p.label && p.showLabel !== false) || p.showValue !== false) && (
+            <span className="range-label">
+              {p.showLabel !== false && <b>{str(p.label)}</b>}
+              {p.showValue !== false && (
+                <output>
+                  {v.toFixed(digits)}
+                  {p.unit && <em> {str(p.unit)}</em>}
+                </output>
+              )}
+            </span>
+          )}
           <input
             type="range"
             disabled={p.disabled}
@@ -683,13 +681,6 @@ function Part({ n, ctx }) {
             value={v}
             step={p.step ?? 1}
             onChange={(e) => change(Number(e.target.value))}
-            style={{
-              "--fill":
-                Math.max(
-                  0,
-                  Math.min(100, ((v - min) / (max - min || 1)) * 100),
-                ) + "%",
-            }}
           />
           {Array.isArray(p.marks) && (
             <span className="ref-range-marks">
@@ -1027,11 +1018,10 @@ function Part({ n, ctx }) {
       data-sticky={p.stickyHeader || undefined}
       data-block={p.block || undefined}
       data-inline={p.inline || undefined}
-      style={
-        p.span
-          ? { "--span": Math.max(1, Math.min(4, +p.span || 1)) }
-          : undefined
-      }
+      style={{
+        "--span": p.span ? limit(p.span, 1, 4) : undefined,
+        flex: p.grow ? "1 1 0%" : undefined,
+      }}
       data-component={n.type}
       data-node={n.id}
     >
@@ -1048,7 +1038,16 @@ export function RenderedUI({ message, change, onWarnings }) {
     [broken, setBroken] = useState(false),
     [playing, play] = useState(null),
     [time, setTime] = useState(0);
+  const nodes = useMemo(
+    () =>
+      message.preview?.node
+        ? [...message.nodes, message.preview.node]
+        : message.nodes,
+    [message.nodes, message.preview?.node],
+  );
   const worker = useRef(null),
+    inFlight = useRef(false),
+    pending = useRef(null),
     revision = useRef(0),
     warningRef = useRef(onWarnings);
   warningRef.current = onWarnings;
@@ -1066,12 +1065,22 @@ export function RenderedUI({ message, change, onWarnings }) {
     }
     worker.current = engine;
     engine.onmessage = (e) => {
-      if (e.data.revision !== revision.current) return;
+      if (pending.current) {
+        engine.postMessage(pending.current);
+        pending.current = null;
+      } else {
+        inFlight.current = false;
+      }
       setRendered(e.data);
       warningRef.current?.(e.data.warnings);
     };
     engine.onerror = fail;
-    return () => engine.terminate();
+    return () => {
+      engine.terminate();
+      worker.current = null;
+      pending.current = null;
+      inFlight.current = false;
+    };
   }, []);
   useEffect(() => {
     if (!playing) return;
@@ -1085,14 +1094,21 @@ export function RenderedUI({ message, change, onWarnings }) {
     return () => clearInterval(timer);
   }, [playing]);
   useEffect(() => {
-    worker.current?.postMessage({
-      nodes: message.nodes,
+    if (!worker.current) return;
+    const job = {
+      nodes,
       state: message.state || {},
       time,
       playing,
+      settled: message.status !== "streaming",
       revision: ++revision.current,
-    });
-  }, [message.nodes, message.state, time, playing]);
+    };
+    if (inFlight.current) pending.current = job;
+    else {
+      inFlight.current = true;
+      worker.current.postMessage(job);
+    }
+  }, [nodes, message.status, message.state, time, playing]);
   if (broken || (!rendered.roots.length && rendered.warnings.length))
     return (
       <section className="reading-panel">
@@ -1133,6 +1149,7 @@ export function RenderedUI({ message, change, onWarnings }) {
     <div
       className="generated"
       data-ui-response
+      data-settled={rendered.settled || undefined}
       data-streaming={message.status === "streaming" || undefined}
     >
       {rendered.roots.map((n) => (

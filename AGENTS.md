@@ -8,11 +8,12 @@
 | --- | --- |
 | 服务选择、环境变量与 .env | `server/config.py`、`.env.example` |
 | HTTP、会话和控件状态 | `serve.py`、`server/store.py`、`src/api.js` |
-| 模型输出格式、流解码和组件说明选择 | `server/protocol.txt`、`server/generation.py`、`server/catalog.py` |
+| 模型输出格式、流解码和组件说明选择 | `server/protocol.txt`、`server/generation.py`、`server/preview.py`、`server/catalog.py` |
 | 组件类型与属性 | `server/components.json`、`server/reference.json` |
 | 表达式、绑定、别名及组件树 | `src/runtime.worker.js`、`src/variants.js` |
 | React 渲染与主题 | 从 `src/widgets.jsx` 进入对应的图表、媒体、行程模块；样式在 `src/` 下的 CSS 文件 |
 | 普通聊天布局和交互 | `src/app.jsx`、`src/chat-shell.jsx`、`src/chat-shell.css` |
+| 新回答中文字、卡片、表格与图表的入场动效 | `src/streaming.jsx`、`src/reference.css` |
 | 示例、图鉴、备用文字版 | `server/examples.py`、`server/stylebook.py`、`server/reading.py` |
 
 先改源码，运行 `npm ci` 和 `npm run build` 更新仓库附带的前端产物。只修改服务端时重启 Python 即可。首次运行方式见 [README](README.md)。
@@ -20,6 +21,7 @@
 ## 保持协议兼容
 
 - 服务按父节点优先的顺序接收记录。保留稳定的节点 `id`、父节点引用、控件 `bind` 和默认值语义，确保已保存的旧回答仍可打开。
+- 一条未写完的记录可以产生临时 `preview`。只有完整且通过校验的节点才进入存储。修改流式渲染时，应验证文字补全前后仍是同一个节点、中止后恢复已提交的内容、历史回答直接显示，以及减少动态效果时仍可操作控件。
 - 扩展组件时，在对应的注册表中写清属性，接入渲染器。需要动态计算的值交由 Worker 的受限表达式求值器处理。SVG 走独立图片文档的显示路径。复用已有渲染器或别名时，仍要验证可见交互和读屏名称。
 - 将新组件说明放入相应类别，由问题路由或 `lookup` 按需取用。通用提示只承担协议和基础组件。若组件需要备用文字或展示交互，在文字版和相应图鉴添加可读示例。
 - 控件变化先更新浏览器，再按回答 ID 合并字段、保存到本地服务。API 凭据只由服务端读取。服务选择或配置加载有改动时，运行 `python3 -m unittest discover -s tests` 验证密钥优先级和供应商隔离。

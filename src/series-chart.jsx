@@ -113,7 +113,7 @@ export function SeriesChart({ p }) {
                 </g>
               );
             return (
-              <g key={s.name}>
+              <g key={s.name} data-chart-series="">
                 {p.kind === "area" && (
                   <path
                     d={

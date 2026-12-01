@@ -5,6 +5,7 @@ import urllib.error
 import urllib.request
 from . import catalog, store
 from .reading import description
+from .preview import preview_record
 
 COMPONENTS = catalog.COMPONENTS
 KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]{0,63}$")
@@ -125,6 +126,8 @@ def model_records(chat, mid, cancel, api, effort="low"):
         emitted = False
         completed = False
         raw = ""
+        next_preview = 0.0
+        previous_preview = None
         with upstream(
             api, catalog.instructions(names, final=attempt == 2), turns, effort
         ) as stream:
@@ -149,12 +152,20 @@ def model_records(chat, mid, cancel, api, effort="low"):
                     if len(raw) > 180000:
                         raise RuntimeError("本次回答超出了页面的长度上限。")
                     for record in parser.feed(delta):
+                        previous_preview = None
                         if record.get("type") == "lookup":
                             if not emitted and requested is None:
                                 requested = record.get("names") or []
                         elif requested is None:
                             emitted = True
                             yield "item", record
+                    now = time.monotonic()
+                    if requested is None and parser.buffer and now >= next_preview:
+                        next_preview = now + 0.035
+                        preview = preview_record(parser.buffer)
+                        if preview is not None and preview != previous_preview:
+                            previous_preview = preview
+                            yield "preview", preview
                 elif kind == "response.completed":
                     completed = True
                     usage = (packet.get("response") or {}).get("usage") or {}
@@ -226,11 +237,22 @@ def generate(chat, mid, cancel, emit, api, effort="low"):
             }
         )
 
-    def accept(item):
+    def accept(item, preview=False):
         nonlocal intro, ignored
+        # JSON permits isolated UTF-16 surrogates. Neither SSE nor SQLite can
+        # encode one, including inside a table cell delivered by the provider.
+        try:
+            store.encode(item).encode("utf-8")
+        except UnicodeEncodeError:
+            if not preview:
+                ignored += 1
+            return None
         kind = item.get("type")
         if kind == "intro" and isinstance(item.get("text"), str):
-            intro = (intro + "\n\n" + item["text"]).strip()[:24000]
+            text = (intro + "\n\n" + item["text"]).strip()[:24000]
+            if preview:
+                return "preview", {"text": text}
+            intro = text
             note("intro", "回答文字")
             return "intro", {"text": intro}
         parent = item.get("parent") or "root"
@@ -249,10 +271,12 @@ def generate(chat, mid, cancel, emit, api, effort="low"):
             or not isinstance(props, dict)
             or len(store.encode(props)) > 24000
         ):
-            if kind not in ("done", "end"):
+            if not preview and kind not in ("done", "end"):
                 ignored += 1
             return None
         node = {"id": ident, "type": kind, "parent": parent, "props": props}
+        if preview:
+            return "preview", {"node": node}
         parents[ident] = parents[parent] + 1
         nodes.append(node)
         note("node", kind)
@@ -261,7 +285,11 @@ def generate(chat, mid, cancel, emit, api, effort="low"):
     note("start", "请求模型", model=api.model)
     try:
         for kind, value in model_records(chat, mid, cancel, api, effort):
-            if kind == "item":
+            if kind == "preview":
+                out = accept(value, preview=True)
+                if out:
+                    emit(*out)
+            elif kind == "item":
                 out = accept(value)
                 if out:
                     store.save_reply(mid, intro, nodes, events)

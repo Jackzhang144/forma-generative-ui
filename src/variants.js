@@ -65,8 +65,8 @@ function length(v, max) {
 export function surface(p) {
   return {
     gap: space(p.gap),
-    rowGap: space(p.rowGap),
-    columnGap: space(p.columnGap),
+    rowGap: space(p.rowGap) ?? space(p.gap),
+    columnGap: space(p.columnGap) ?? space(p.gap),
     padding: space(p.padding),
     borderRadius: p.radius === "pill" ? 999 : space(p.radius, 48),
     width: length(p.width, 1400),
@@ -85,8 +85,16 @@ export function surface(p) {
     "--span": p.span ? limit(p.span, 1, 4) : undefined,
   };
 }
-export function textStyle(p) {
-  const size = { xs: 11, sm: 13, md: 15, lg: 19, xl: 25 };
+export function textStyle(p, role) {
+  const size = { xs: 12, sm: 14, md: 16, lg: 18, xl: 20, "2xl": 24 };
+  const leading = {
+    xs: "16px",
+    sm: "20px",
+    md: "24px",
+    lg: "26px",
+    xl: "28px",
+    "2xl": "32px",
+  };
   const colors = {
     muted: "var(--ref-muted,#71717a)",
     subtle: "var(--ref-muted,#71717a)",
@@ -97,10 +105,13 @@ export function textStyle(p) {
     rose: "#9b4b71",
     amber: "#916525",
   };
+  const caption = role === "caption";
+  const typeScale = caption ? { xs: 10, sm: 11, md: 12, lg: 14, xl: 16 } : size;
   return {
     fontSize:
-      size[p.size] ??
+      typeScale[p.size] ??
       (typeof p.fontSize === "number" ? limit(p.fontSize, 10, 44) : undefined),
+    lineHeight: caption && p.size ? 1.3 : leading[p.size],
     color: colors[p.color],
     fontWeight: p.strong
       ? 700

@@ -1,3 +1,4 @@
+import { ReplyArticle } from "./streaming";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ArrowDown, LoaderCircle, RotateCcw } from "lucide-react";
@@ -330,15 +331,19 @@ function App() {
               },
               ...old.filter((c) => c.id !== id),
             ]);
+          } else if (type === "preview") {
+            patch(id, mid, (m) => ({ ...m, preview: data }));
           } else if (type === "intro") {
             patch(id, mid, (m) => ({
               ...m,
+              preview: undefined,
               text: data.text,
               events: [...m.events, data.event],
             }));
           } else if (type === "node") {
             patch(id, mid, (m) => ({
               ...m,
+              preview: undefined,
               nodes: [...m.nodes, data.node],
               events: [...m.events, data.event],
             }));
@@ -356,6 +361,7 @@ function App() {
           } else if (type === "finish") {
             patch(id, mid, (m) => ({
               ...m,
+              preview: undefined,
               status: data.status,
               error: data.error,
               events: data.events,
@@ -548,33 +554,39 @@ function App() {
                         />
                       </React.Fragment>
                     ) : (
-                      <article
-                        className="answer"
+                      <ReplyArticle
                         key={m.id}
-                        id={"reply-" + m.id}
-                        data-message-id={m.id}
+                        id={m.id}
+                        live={!!busy[route] && m.status === "streaming"}
                       >
-                        {m.text && <Markdown text={m.text} chat />}
+                        {(m.preview?.text || m.text) && (
+                          <Markdown text={m.preview?.text ?? m.text} chat />
+                        )}
                         {reading[m.id] && m.fallback && (
                           <section className="reading-panel">
                             <Markdown text={m.fallback} chat />
                           </section>
                         )}
-                        {!reading[m.id] && !!m.nodes?.length && (
-                          <RenderedUI
-                            message={m}
-                            change={(changes) => stateChange(m.id, changes)}
-                            onWarnings={(v) => setWarnings(m.id, v)}
-                          />
-                        )}
-                        {m.status === "streaming" && (
-                          <div className="generating">
-                            <i />
-                            {m.text || m.nodes?.length
-                              ? "正在生成组件…"
-                              : "正在思考…"}
-                          </div>
-                        )}
+                        {!reading[m.id] &&
+                          (!!m.nodes?.length || !!m.preview?.node) && (
+                            <RenderedUI
+                              message={m}
+                              change={(changes) => stateChange(m.id, changes)}
+                              onWarnings={(v) => setWarnings(m.id, v)}
+                            />
+                          )}
+                        {m.status === "streaming" &&
+                          !m.preview &&
+                          !m.text &&
+                          !m.nodes?.length && (
+                            <div
+                              className="generating"
+                              role="status"
+                              aria-label="正在生成回答"
+                            >
+                              <i />
+                            </div>
+                          )}
                         {m.error && (
                           <p className="widget-notice" role="status">
                             {m.error}
@@ -614,7 +626,7 @@ function App() {
                             }
                           />
                         )}
-                      </article>
+                      </ReplyArticle>
                     ),
                   )
                 )}
