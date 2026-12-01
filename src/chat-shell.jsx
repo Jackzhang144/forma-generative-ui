@@ -148,6 +148,7 @@ export function Navigation({
   inspector,
   pins,
   configured,
+  model,
 }) {
   const [folder, setFolder] = useState(null);
   const [sideWidth, setSideWidth] = useState(() => {
@@ -231,10 +232,10 @@ export function Navigation({
             items={[
               [
                 configured
-                  ? "本机 Demo · API 已连接"
+                  ? "本机 Demo · API 已配置"
                   : "本机 Demo · API 未配置",
               ],
-              ["GPT-6.2 Sol"],
+              [model],
               ...localItems,
             ]}
           >
@@ -560,6 +561,7 @@ export function Composer({
   go,
   effort,
   setEffort,
+  model,
   notice,
 }) {
   const [listening, setListening] = useState(false);
@@ -650,7 +652,7 @@ export function Composer({
           label="推理强度"
           className="effort"
           items={[
-            ["GPT-6.2 Sol"],
+            [model],
             ...["low", "medium", "high"].map((v) => [
               v[0].toUpperCase() + v.slice(1),
               () => setEffort(v),

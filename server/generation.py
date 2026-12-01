@@ -1,5 +1,4 @@
 import json
-import os
 import re
 import time
 import urllib.error
@@ -78,22 +77,16 @@ def context_for(chat, mid):
     return list(reversed(turns)), prior
 
 
-def upstream(chat, mid, prompt=None, turns=None, effort="low"):
-    if turns is None:
-        turns, prior = context_for(chat, mid)
-        prompt = catalog.instructions(
-            catalog.initial_names(turns[-1]["content"], prior)
-        )
-    url = (os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip(
-        "/"
-    ) + "/responses"
-    key = os.getenv("OPENAI_API_KEY")
-    if not key:
+def upstream(api, prompt, turns, effort):
+    if not api.key:
         raise RuntimeError(
-            "本地服务没有读取到 OPENAI_API_KEY。配置后重启服务即可生成。"
+            f"尚未配置 {api.key_variable}。请在环境变量或仓库的 .env 中设置后重启服务。"
         )
+    # DeepSeek maps medium to high in its Responses API.
+    if api.provider == "deepseek" and effort == "medium":
+        effort = "high"
     body = {
-        "model": store.MODEL,
+        "model": api.model,
         "store": False,
         "stream": True,
         "instructions": prompt,
@@ -102,10 +95,10 @@ def upstream(chat, mid, prompt=None, turns=None, effort="low"):
         "max_output_tokens": 9000,
     }
     request = urllib.request.Request(
-        url,
+        api.endpoint,
         data=store.encode(body).encode(),
         headers={
-            "Authorization": "Bearer " + key,
+            "Authorization": "Bearer " + api.key,
             "Content-Type": "application/json",
             "Accept": "text/event-stream",
         },
@@ -115,15 +108,15 @@ def upstream(chat, mid, prompt=None, turns=None, effort="low"):
     except urllib.error.HTTPError as exc:
         try:
             info = json.loads(exc.read(12000))["error"]
-            detail = str(info.get("message", "")).replace(key, "[redacted]")[:300]
+            detail = str(info.get("message", "")).replace(api.key, "[redacted]")[:300]
         except (KeyError, ValueError, TypeError):
             detail = ""
-        raise RuntimeError("OpenAI 返回 HTTP %d。%s" % (exc.code, detail)) from None
+        raise RuntimeError(f"{api.name} 返回 HTTP {exc.code}。{detail}") from None
     except (OSError, urllib.error.URLError) as exc:
-        raise RuntimeError("连接 OpenAI 失败，请检查本机网络或代理。") from exc
+        raise RuntimeError(f"连接 {api.name} 失败，请检查本机网络或代理。") from exc
 
 
-def model_records(chat, mid, cancel, effort="low"):
+def model_records(chat, mid, cancel, api, effort="low"):
     turns, prior = context_for(chat, mid)
     names = catalog.initial_names(turns[-1]["content"], prior)
     for attempt in range(3):
@@ -133,18 +126,23 @@ def model_records(chat, mid, cancel, effort="low"):
         completed = False
         raw = ""
         with upstream(
-            chat, mid, catalog.instructions(names, final=attempt == 2), turns, effort
+            api, catalog.instructions(names, final=attempt == 2), turns, effort
         ) as stream:
+            event_name = ""
             for line in stream:
                 if cancel.is_set():
                     return
+                if not line.strip():
+                    event_name = ""
+                if line.startswith(b"event:"):
+                    event_name = line[6:].strip().decode()
                 if not line.startswith(b"data:"):
                     continue
                 data = line[5:].strip()
                 if not data or data == b"[DONE]":
                     continue
                 packet = json.loads(data)
-                kind = packet.get("type")
+                kind = packet.get("type") or event_name
                 if kind in ("response.output_text.delta", "response.refusal.delta"):
                     delta = packet.get("delta", "")
                     raw += delta
@@ -211,7 +209,7 @@ def model_records(chat, mid, cancel, effort="low"):
         )
 
 
-def generate(chat, mid, cancel, emit, effort="low"):
+def generate(chat, mid, cancel, emit, api, effort="low"):
     started = time.monotonic()
     intro, nodes, events = "", [], []
     parents = {"root": 0}
@@ -260,9 +258,9 @@ def generate(chat, mid, cancel, emit, effort="low"):
         note("node", kind)
         return "node", {"node": node}
 
-    note("start", "请求模型")
+    note("start", "请求模型", model=api.model)
     try:
-        for kind, value in model_records(chat, mid, cancel, effort):
+        for kind, value in model_records(chat, mid, cancel, api, effort):
             if kind == "item":
                 out = accept(value)
                 if out:

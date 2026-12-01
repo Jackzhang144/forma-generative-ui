@@ -3,13 +3,13 @@ import argparse
 import json
 import math
 import mimetypes
-import os
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from server import generation, store
+from server.config import load_config
 from server.examples import EXAMPLES
 
 ROOT = Path(__file__).resolve().parent
@@ -88,8 +88,9 @@ class Handler(BaseHTTPRequestHandler):
             ]
             self.reply(
                 {
-                    "model": store.MODEL,
-                    "configured": bool(os.getenv("OPENAI_API_KEY")),
+                    "model": self.server.api.model,
+                    "provider": self.server.api.provider,
+                    "configured": bool(self.server.api.key),
                     "chats": store.list_chats(),
                     "examples": examples,
                     "components": list(generation.COMPONENTS),
@@ -237,14 +238,14 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "chatId": chat,
                     "messageId": mid,
-                    "model": store.MODEL,
+                    "model": self.server.api.model,
                     "replay": replay,
                 },
             )
             if replay:
                 emit("restore", {"chatId": chat})
             else:
-                generation.generate(chat, mid, stop, emit, effort)
+                generation.generate(chat, mid, stop, emit, self.server.api, effort)
         finally:
             if not replay:
                 with LOCK:
@@ -256,7 +257,14 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", type=Path, default=ROOT / ".data")
     args = parser.parse_args()
+    try:
+        api = load_config(ROOT / ".env")
+    except (UnicodeError, OSError):
+        parser.exit(2, "读取 .env 失败，请检查文件权限与 UTF-8 编码。\n")
+    except ValueError as exc:
+        parser.exit(2, str(exc) + "\n")
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    server.api = api
     store.init(args.data_dir / "forma.sqlite3")
     print("Forma · http://127.0.0.1:%d" % server.server_port, flush=True)
     try:

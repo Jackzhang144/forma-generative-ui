@@ -257,6 +257,7 @@ function App() {
       id: mid,
       created: Date.now() / 1000,
       role: "assistant",
+      model: boot.model,
       text: "",
       nodes: [],
       state: {},
@@ -486,6 +487,7 @@ function App() {
         {...{ chats, pins, route, go, openExample, notice }}
         examples={boot.examples}
         configured={boot.configured}
+        model={boot.model}
         close={() => {
           if (mobile) setMobile(false);
           else collapse(true);
@@ -644,6 +646,7 @@ function App() {
                 </p>
               )}
               <Composer
+                model={boot.model}
                 key={route.startsWith("draft-") ? "pending" : route}
                 {...{
                   input,
@@ -667,7 +670,7 @@ function App() {
       {inspect && !isGallery && (
         <Inspector
           message={current}
-          model={boot.model}
+          model={current?.model || boot.model}
           warnings={warnBy[current?.id] || []}
           close={() => setInspect(false)}
         />

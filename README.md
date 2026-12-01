@@ -2,9 +2,9 @@
 
 向模型提一个问题，它可以回一段话，也可以画一幅图，给图配上能拖动的滑块。Forma 是一个可在本机运行的学习项目。打开回答的检查器，可以从模型交付的组件描述，一直看到浏览器画出的元素和保存的控件值。
 
-![GPT-6.2 Sol 自行绘制的小岛灯塔，光束角度为 25 度](docs/assets/lighthouse.svg)
+![拖动角度滑块，模型绘制的灯塔光束随之旋转](docs/assets/lighthouse-drag.gif)
 
-上图是一次真实生成的静态导出。模型写出了塔身、海浪和光束的 SVG 路径。在对话界面拖动滑块，浏览器便会重算光束的旋转角度。[查看 SVG 源文件](docs/assets/lighthouse.svg) · [阅读这次实验](docs/chatgpt-generative-ui.md#模型怎样自己画-svg)
+GPT-6.2 Sol 写出了这座灯塔、海浪和光束的 SVG 路径。动图录自实际组件：滑块从 25° 拖到 5°，再调到 62° 并回到起点，浏览器每次只更新光束的角度。[查看静态 SVG](docs/assets/lighthouse.svg) · [阅读实现原理](docs/chatgpt-generative-ui.md#模型怎样自己画-svg)
 
 ## 在本机运行
 
@@ -25,9 +25,52 @@ python3 serve.py
 | [组件图鉴](http://127.0.0.1:8765/#example-catalog) | 试用排版、控件、图表和学习组件。 |
 | [网页样式图鉴](http://127.0.0.1:8765/#example-styles) | 切换主题、图表样式、弹层，或选择示例行程。 |
 
-**生成自己的回答**需要让启动服务的终端带有环境变量 `OPENAI_API_KEY`，并使用有权调用 `gpt-6.2-sol` 的 API 账户。服务默认请求 OpenAI Responses API。兼容服务可通过 `OPENAI_BASE_URL` 指定 API 根地址，程序会在末尾追加 `/responses`。启动后再修改环境变量需要重启服务。在新对话里可以试一句“自己用 SVG 画一座海上灯塔，用滑块控制光束角度”。
-
 服务仅监听回环地址。聊天与控件值保存在仓库内的 `.data/forma.sqlite3`，该目录由 Git 忽略。更换端口或数据目录可以运行 `python3 serve.py --port 8766 --data-dir .data/experiment`，然后使用新端口打开页面。点击分享会复制指向本机服务的链接。
+
+## 配置 API 密钥
+
+内置示例可以离线使用。要生成新回答，先为选定的服务创建 API 密钥，再任选下面一种配置方式。
+
+| 服务 | 密钥变量 | 默认模型 |
+| --- | --- | --- |
+| [OpenAI 密钥管理](https://platform.openai.com/api-keys) | `OPENAI_API_KEY` | `gpt-6.2-sol`，账户或兼容服务需有该模型的调用权限 |
+| [DeepSeek 密钥管理](https://platform.deepseek.com/api_keys) | `DEEPSEEK_API_KEY` | `deepseek-flash`，可用 `DEEPSEEK_MODEL=deepseek-v4-pro` 切换 |
+
+### 方式一：使用电脑的环境变量
+
+在 macOS 或 Linux 的 Bash / Zsh 中，可以用下面的命令输入 DeepSeek 密钥。输入时终端会隐藏字符，按回车确认。
+
+```sh
+export FORMA_PROVIDER=deepseek
+read -rs DEEPSEEK_API_KEY
+export DEEPSEEK_API_KEY
+python3 serve.py
+```
+
+使用 OpenAI 时，将第一行改为 `export FORMA_PROVIDER=openai`，后面两处变量名改成 `OPENAI_API_KEY`。这些设置对当前终端及其启动的进程有效。在 Windows 上，可搜索“编辑账户的环境变量”，在**用户变量**中新建相应的密钥变量和 `FORMA_PROVIDER`，填好后打开新的终端，进入仓库并运行 `py serve.py`。
+
+### 方式二：使用仓库中的本地配置文件
+
+将仓库根目录的 `.env.example` 复制为 `.env`，用文本编辑器打开并填写。macOS / Linux 可运行 `cp .env.example .env`；PowerShell 可运行 `Copy-Item .env.example .env`。如果已有 `.env`，直接编辑现有文件。
+
+```dotenv
+# 使用 DeepSeek
+FORMA_PROVIDER=deepseek
+DEEPSEEK_API_KEY=在这里粘贴你的密钥
+```
+
+使用 OpenAI 时，文件内容改为：
+
+```dotenv
+FORMA_PROVIDER=openai
+OPENAI_API_KEY=在这里粘贴你的密钥
+```
+
+保存后启动或重启 `python3 serve.py`。服务启动时读取仓库根目录的 `.env`，同名环境变量优先。真实的 `.env` 已被 Git 忽略，密钥仅在 Python 服务端使用。公开的[配置模板](.env.example)中密钥值为空。
+
+**服务选择规则**：显式指定 `FORMA_PROVIDER` 时使用该服务。省略时，只有 DeepSeek 密钥就选 DeepSeek，两种密钥都有则默认 OpenAI。DeepSeek 固定使用官方 Responses 端点；`OPENAI_BASE_URL` 仅用于修改 OpenAI 的 API 根地址，程序会追加 `/responses`。[DeepSeek 官方 Responses 文档](https://api-docs.deepseek.com/guides/responses_api/)
+
+**验证配置**：打开本机工作台，在左下角的工作区菜单查看当前模型。新建对话，输入“画一座灯塔，用滑块调整光束角度”。收到可操作的回答即表明请求已完成；配置错误会显示在该条回答中。
 
 ## 看懂一条回答
 

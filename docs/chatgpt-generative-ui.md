@@ -50,7 +50,7 @@ sequenceDiagram
 
 ## Forma 的模型原始回复
 
-Forma 用公开的 Responses API 请求 `gpt-6.2-sol`，让模型输出 NDJSON，也就是一行一个 JSON 对象。下面三行是刻意缩短的教学示例。另附一次真实模型生成的[完整概率测验原文](examples/probability-quiz.ndjson)，包括它写的题目、四个选项、答案和解释。
+Forma 可通过 OpenAI 或 DeepSeek 官方的 Responses API 生成回答。本文的实测使用 `gpt-6.2-sol`。两家服务共用同一份界面协议，模型按要求输出 NDJSON，也就是一行一个 JSON 对象。下面三行是刻意缩短的教学示例。另附一次真实模型生成的[完整概率测验原文](examples/probability-quiz.ndjson)，包括它写的题目、四个选项、答案和解释。
 
 ```ndjson
 {"id":"board","parent":"root","type":"card","props":{"title":"光束角度"}}

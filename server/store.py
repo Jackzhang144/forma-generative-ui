@@ -4,10 +4,10 @@ import sqlite3
 import time
 import uuid
 from contextlib import contextmanager
+from .config import OPENAI_MODEL
 from .examples import EXAMPLES
 from .reading import description
 
-MODEL = "gpt-6.2-sol"
 FILE = None
 
 
@@ -100,6 +100,9 @@ def message(r):
     out = dict(r)
     for key in ("nodes", "state", "events"):
         out[key] = json.loads(out[key])
+    if out["role"] == "assistant" and out["status"] != "example":
+        start = next((e for e in out["events"] if e["kind"] == "start"), {})
+        out["model"] = start.get("model") or (OPENAI_MODEL if out["status"] != "streaming" else None)
     out["fallback"] = description(out["nodes"]) if out["nodes"] else ""
     out.pop("seq", None)
     return out

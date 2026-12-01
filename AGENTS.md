@@ -6,6 +6,7 @@
 
 | 改动 | 入口 |
 | --- | --- |
+| 服务选择、环境变量与 .env | `server/config.py`、`.env.example` |
 | HTTP、会话和控件状态 | `serve.py`、`server/store.py`、`src/api.js` |
 | 模型输出格式、流解码和组件说明选择 | `server/protocol.txt`、`server/generation.py`、`server/catalog.py` |
 | 组件类型与属性 | `server/components.json`、`server/reference.json` |
@@ -21,7 +22,7 @@
 - 服务按父节点优先的顺序接收记录。保留稳定的节点 `id`、父节点引用、控件 `bind` 和默认值语义，确保已保存的旧回答仍可打开。
 - 扩展组件时，在对应的注册表中写清属性，接入渲染器。需要动态计算的值交由 Worker 的受限表达式求值器处理。SVG 走独立图片文档的显示路径。复用已有渲染器或别名时，仍要验证可见交互和读屏名称。
 - 将新组件说明放入相应类别，由问题路由或 `lookup` 按需取用。通用提示只承担协议和基础组件。若组件需要备用文字或展示交互，在文字版和相应图鉴添加可读示例。
-- 控件变化先更新浏览器，再按回答 ID 合并字段、保存到本地服务。API 凭据只由服务端读取。
+- 控件变化先更新浏览器，再按回答 ID 合并字段、保存到本地服务。API 凭据只由服务端读取。服务选择或配置加载有改动时，运行 `python3 -m unittest discover -s tests` 验证密钥优先级和供应商隔离。
 
 ## 验证改动
 
