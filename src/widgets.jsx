@@ -6,6 +6,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import rehypeHighlight from "rehype-highlight";
 import { Extra, validUrl } from "./more-widgets";
+import { Countdown, EditableList } from "./activities";
 import { canonical, surface, textStyle, limit } from "./variants";
 import { FragmentView, ChoiceSearch } from "./layers";
 import { outstanding } from "./api";
@@ -523,6 +524,10 @@ function Part({ n, ctx }) {
       );
       break;
     case "list": {
+      if (p.editable === true) {
+        view = <EditableList p={p} value={get()} change={change} />;
+        break;
+      }
       const Tag = p.ordered ? "ol" : "ul";
       view = (
         <Tag
@@ -551,6 +556,9 @@ function Part({ n, ctx }) {
       );
       break;
     }
+    case "countdown":
+      view = <Countdown p={p} value={get()} change={change} />;
+      break;
     case "steps":
     case "timeline":
       view = (

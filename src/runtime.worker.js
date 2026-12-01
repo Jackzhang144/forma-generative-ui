@@ -234,6 +234,29 @@ function defaultsFor(nodes) {
         if (!reserved.has(name)) defaults[name] ??= "";
     }
     if (!key || reserved.has(key)) continue;
+    if (kind === "list" && p.editable === true) {
+      const items = Array.isArray(p.items) ? p.items : [];
+      const rows = items
+        .slice(0, 64)
+        .map((item, i) => ({
+          id: "initial-" + i,
+          text: Array.from(String(item?.text ?? item ?? "").trim())
+            .slice(0, 160)
+            .join(""),
+          done: item?.done === true,
+        }))
+        .filter((row) => row.text);
+      defaults[key] = { rows, filter: "all" };
+      continue;
+    }
+    if (kind === "countdown") {
+      defaults[key] = {
+        remainingMs: Math.round(
+          clamp(Number(p.seconds) || 60, 1, 86400) * 1000,
+        ),
+      };
+      continue;
+    }
     if (Object.hasOwn(p, "default")) {
       defaults[key] = p.default;
       continue;

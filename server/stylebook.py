@@ -275,6 +275,7 @@ def stylebook(node):
         marks=[0, 50, 100],
     )
     add("chs", "checkbox", "form", label="显示刻度", bind="ticks", default=True)
+    add("clock", "countdown", "forms", label="观察倒计时", seconds=12)
     add("rg", "radio-group", "form", label="观察条件", bind="ambient", default="室内")
     add("r1", "radio", "rg", label="室内", value="室内")
     add("r2", "radio", "rg", label="室外", value="室外")

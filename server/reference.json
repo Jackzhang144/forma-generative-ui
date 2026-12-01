@@ -29,7 +29,7 @@
   },
   "controls": {
     "chip-input": "Editable list of tags. label, bind, default (array), placeholder. Enter adds, buttons remove.",
-    "date-picker": "Date field. label, bind, default YYYY-MM-DD.",
+    "date-picker": "Date field. label, bind, default, min?, max? in YYYY-MM-DD. Preserves native date-range validation.",
     "radio-group": "Single choice. label, bind, options, default; or radio children with label/value.",
     "segmented-control": "Segmented choice. label, bind, options, default.",
     "native-menu": "Local options menu. label, options (strings or {label,value}), bind, default.",

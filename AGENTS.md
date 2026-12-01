@@ -15,6 +15,7 @@
 | 普通聊天布局和交互 | `src/app.jsx`、`src/chat-shell.jsx`、`src/chat-shell.css` |
 | 新回答中文字、卡片、表格与图表的入场动效 | `src/streaming.jsx`、`src/reference.css` |
 | 示例、图鉴、备用文字版 | `server/examples.py`、`server/stylebook.py`、`server/reading.py` |
+| 可编辑清单、倒计时及多卡横滑 | `src/activities.jsx`、`src/carousel.jsx`、`serve.py` 中的活动状态校验 |
 
 先改源码，运行 `npm ci` 和 `npm run build` 更新仓库附带的前端产物。只修改服务端时重启 Python 即可。首次运行方式见 [README](README.md)。
 
@@ -26,6 +27,7 @@
 - 将新组件说明放入相应类别，由问题路由或 `lookup` 按需取用。通用提示只承担协议和基础组件。若组件需要备用文字或展示交互，在文字版和相应图鉴添加可读示例。
 - 控件变化先更新浏览器，再按回答 ID 合并字段、保存到本地服务。API 凭据只由服务端读取。服务选择或配置加载有改动时，运行 `python3 -m unittest discover -s tests` 验证密钥优先级和供应商隔离。
 - 发送按钮和表单沿用聊天发送入口。修改时在前端构建后运行 `node --test tests/turn-actions.test.mjs`。用“互动学习单”核对空表单、刚输入就回车、原输入框保留草稿和旧回答继续提问。
+- 用“观测实验台”检验增删后筛选、计时中刷新、越界日期及手势滚动后的恢复。更新[生成式界面能力清单](docs/generative-ui-capabilities.md)时，写明官网和本地各自做了什么、看到了什么。
 
 ## 验证改动
 

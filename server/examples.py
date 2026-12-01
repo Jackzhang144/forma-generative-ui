@@ -846,6 +846,34 @@ STUDY = example(
 )
 
 
+OBSERVATORY = example(
+    "observatory", "观测实验台", "学习与练习",
+    "编辑观察清单、限制观测日期，或计时十二秒。",
+    "layers", "blue",
+    "做一张观测实验卡，包含可增删的清单、日期、两张并排的目标卡和倒计时。",
+    "可以添加一项观察、选择观测日期，或开始一轮十二秒的计时。",
+    [
+        node("plan", "card", title="观测计划"),
+        node("date", "date-picker", "plan", label="观测日期（1 月 10 日至 20 日）",
+             bind="night", min="2027-01-10", max="2027-01-20", default="2027-01-15"),
+        node("targets", "carousel", "plan", visibleItems=2, gap=8, bind="target", label="观测目标"),
+        node("moon", "slide", "targets", label="月球"),
+        node("moonCard", "card", "moon", title="月球"),
+        node("moonTip", "text", "moonCard", text="观察明暗交界处的环形山。"),
+        node("cluster", "slide", "targets", label="昴星团"),
+        node("clusterCard", "card", "cluster", title="昴星团"),
+        node("clusterTip", "text", "clusterCard", text="用双筒望远镜观察星团的轮廓。"),
+        node("jupiter", "slide", "targets", label="木星"),
+        node("jupiterCard", "card", "jupiter", title="木星"),
+        node("jupiterTip", "text", "jupiterCard", text="比较几颗亮卫星的位置。"),
+        node("log", "card", title="观察清单"),
+        node("rows", "list", "log", editable=True, bind="checks", items=["露珠", "云影"]),
+        node("clock", "card", title="观察十二秒"),
+        node("timer", "countdown", "clock", seconds=12, bind="timerState"),
+    ],
+)
+
+
 EXAMPLES = {
     e["key"]: e
     for e in (
@@ -858,6 +886,7 @@ EXAMPLES = {
         CONTRAST,
         KERNEL,
         STUDY,
+        OBSERVATORY,
         catalogue(),
         example(
             "styles",

@@ -1081,3 +1081,31 @@
   border-radius: 9999px;
   box-shadow: none;
 }
+
+.editable-list, .countdown, .scroll-carousel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.list-entry, .countdown-actions, .carousel-buttons {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.list-entry .input-control { flex: 1; min-width: 0; }
+.list-entry input { min-width: 0; width: 100%; }
+.editable-list .segment-group { justify-self: start; }
+.editable-list .segment-group button[aria-pressed="true"] { background: var(--ref-paper); color: var(--ref-ink); }
+.editable-list ul { list-style: none; padding: 0; margin: 0; }
+.editable-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--ref-line); }
+.editable-list .check-control { min-width: 0; overflow-wrap: anywhere; }
+.editable-list .check-control:has(:checked) span { text-decoration: line-through; color: var(--ref-muted); }
+.list-remove { display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 50%; color: var(--ref-muted); }
+.list-remove:hover { background: var(--ref-raised); }
+.editable-list output { color: var(--ref-muted); font-size: 14px; }
+.countdown output { font: 600 2.5rem/1.2 var(--shell-font, system-ui); font-variant-numeric: tabular-nums; }
+.carousel-track { display: flex; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; }
+.carousel-track::-webkit-scrollbar { display: none; }
+.carousel-cell { flex: 0 0 auto; min-width: 0; scroll-snap-align: start; overflow-wrap: anywhere; }
+.carousel-buttons { justify-content: end; }
+.carousel-buttons .ref-action { border-radius: 50%; padding: 0; width: 36px; height: 36px; }

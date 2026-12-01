@@ -19,6 +19,38 @@ LOCK = threading.Lock()
 LOCAL = {"localhost", "127.0.0.1", "::1"}
 
 
+def valid_activity_state(value):
+    if not isinstance(value, dict):
+        return False
+    if value.keys() in ({"remainingMs"}, {"deadlineMs"}):
+        number = next(iter(value.values()))
+        maximum = 86400000 if "remainingMs" in value else 8640000000000000
+        return type(number) is int and 0 <= number <= maximum
+    if value.keys() != {"rows", "filter"} or value["filter"] not in (
+        "all", "open", "done",
+    ):
+        return False
+    rows = value["rows"]
+    if not isinstance(rows, list) or len(rows) > 64:
+        return False
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict) or row.keys() != {"id", "text", "done"}:
+            return False
+        ident, text = row["id"], row["text"]
+        if (
+            not isinstance(ident, str)
+            or not re.fullmatch(r"[\w-]{1,64}", ident)
+            or ident in seen
+            or not isinstance(text, str)
+            or not 1 <= len(text) <= 160
+            or type(row["done"]) is not bool
+        ):
+            return False
+        seen.add(ident)
+    return True
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Forma/1"
 
@@ -169,6 +201,8 @@ class Handler(BaseHTTPRequestHandler):
                     and len(v) <= 32
                     and all(isinstance(x, str) and len(x) <= 80 for x in v)
                 ):
+                    continue
+                if valid_activity_state(v):
                     continue
                 if (
                     not isinstance(v, (int, float, str, bool))

@@ -21,7 +21,7 @@ GROUPS = {
         "learning-course-icon",
         "learning-course-reminder-time-picker",
     ],
-    "motion": [],
+    "motion": ["countdown"],
     "media": ["image", "link"],
     "travel": [],
 }
@@ -51,6 +51,9 @@ ROUTES = [
         "loading-block shimmer-text transition animate-group animate-item lottie",
     ),
     (r"滑动卡|卡片堆|swipe|轮播|carousel", "swipe-stack slide carousel"),
+    (r"清单|待办|增删|checklist|to.do.list", "list"),
+    (r"倒计时|计时器|countdown|timer", "countdown"),
+    (r"日期|日历|date.picker|calendar", "date-picker"),
     (r"表格|table|对照表", "table table-section table-row table-cell"),
     (
         r"文档|markdown|摘要|citation|引用|video|视频|地图|map",

@@ -1,5 +1,7 @@
 import React, { useId, useState } from "react";
 import { svgDataUrl } from "./svg";
+import { DateField } from "./activities";
+import { ScrollCarousel } from "./carousel";
 import {
   ChevronLeft,
   ChevronRight,
@@ -263,6 +265,15 @@ export function Extra({ n, ctx, kids, renderChild }) {
     set = (value) => ctx.change({ [id]: value });
   switch (n.type) {
     case "carousel": {
+      if (p.visibleItems != null || p.snap != null)
+        return (
+          <ScrollCarousel
+            n={n}
+            value={v}
+            change={set}
+            renderChild={renderChild}
+          />
+        );
       const count = n.children.length,
         index = clip(Math.round(+v || 0), 0, Math.max(0, count - 1)),
         slide = n.children[index];
@@ -366,18 +377,7 @@ export function Extra({ n, ctx, kids, renderChild }) {
         </label>
       );
     case "date":
-      return (
-        <label className="input-control">
-          <b>{label(p.label)}</b>
-          <input
-            type="date"
-            disabled={p.disabled}
-            required={p.required}
-            value={v ?? ""}
-            onChange={(e) => set(e.target.value)}
-          />
-        </label>
-      );
+      return <DateField p={p} value={v} change={set} />;
     case "color":
       return (
         <label className="color-control">

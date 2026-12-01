@@ -32,6 +32,14 @@ def description(nodes):
             value = p.get("text")
             if isinstance(value, str) and "{{" not in value:
                 lines.append(value)
+        elif kind == "countdown":
+            lines.append(f"- {title or '倒计时'}，{p.get('seconds', 60)} 秒，可开始、暂停和重置。")
+        elif kind == "list" and p.get("editable") and isinstance(p.get("items"), list):
+            lines.append("- " + str(title or "可勾选和筛选的清单"))
+            for item in p["items"][:12]:
+                text = item.get("text") if isinstance(item, dict) else item
+                if isinstance(text, str):
+                    lines.append("- " + text)
         elif kind == "slider":
             lines.append(
                 f"- {title or '滑块'}　{p.get('min', 0)}–{p.get('max', 100)} {p.get('unit', '')}".rstrip()
