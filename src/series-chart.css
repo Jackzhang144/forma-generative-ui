@@ -39,9 +39,37 @@
   stroke-dasharray: 3 3;
 }
 .series-crosshair {
-  stroke: var(--ref-muted);
-  stroke-dasharray: 3 3;
-  opacity: 0.45;
+  stroke: var(--ref-ink);
+  opacity: 0.1;
+}
+.series-figure,
+.explorer-select {
+  --series-popover-shadow:
+    0 10px 15px -3px rgb(0 0 0 / 20%), 0 4px 6px -4px rgb(0 0 0 / 20%),
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 12%));
+}
+.series-frame .ref-chart-tip {
+  inset: auto;
+  display: grid;
+  gap: 6px;
+  width: max-content;
+  max-width: 100%;
+  border-radius: 6px;
+  padding: 8px 12px;
+  background: var(--ref-paper);
+  color: var(--ref-muted);
+  box-shadow: var(--series-popover-shadow);
+  font: 400 12px/16px var(--shell-font, system-ui);
+}
+.series-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.series-tip-row b {
+  color: var(--ref-ink);
+  font-weight: 600;
 }
 .generated .series-legend {
   padding: 12px 5px 5px;
@@ -248,6 +276,54 @@
   transform: translateY(-50%);
   pointer-events: none;
   color: var(--ref-muted);
+}
+@supports (appearance: base-select) {
+  .chart-explorer .explorer-select select,
+  .explorer-select select::picker(select) {
+    appearance: base-select;
+  }
+  .chart-explorer .explorer-select select {
+    align-items: center;
+  }
+  .explorer-select select::picker-icon {
+    display: none;
+  }
+  .explorer-select select::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    max-height: min(360px, 70dvh);
+    position-try-order: normal;
+    margin: 5px 0;
+    padding: 10px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--ref-paper);
+    color: var(--ref-ink);
+    box-shadow: var(--series-popover-shadow);
+    font: 400 14px/20px var(--shell-font, system-ui);
+  }
+  .explorer-select option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 6px 10px 6px 30px;
+    border: 0;
+    border-radius: 8px;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+  }
+  .explorer-select option::checkmark {
+    position: absolute;
+    inset-inline-start: 10px;
+    width: 16px;
+    text-align: center;
+  }
+  .explorer-select option:is(:hover, :focus-visible) {
+    background: var(--ref-soft);
+  }
 }
 .explorer-detail {
   padding: 12px;

@@ -45,6 +45,8 @@ export function ChartFigure({
   colorByCategory = false,
 }) {
   const frame = useRef(null),
+    tooltip = useRef(null),
+    pointer = useRef(null),
     tipId = useId();
   const [width, setWidth] = useState(0),
     [focus, setFocus] = useState(null);
@@ -78,6 +80,29 @@ export function ChartFigure({
   const y = (v) => bottom - ((v / scale - min) / range) * (bottom - top);
   const clampIndex = (i) => Math.min(count - 1, Math.max(0, i));
   const active = focus === null || !count ? null : clampIndex(focus);
+  const readings =
+    active === null ? [] : shown.filter((s) => s.values[active] != null);
+  function placeTooltip(px, py) {
+    const el = tooltip.current;
+    if (!el) return;
+    const w = el.offsetWidth,
+      h = el.offsetHeight,
+      gap = 8;
+    const tx = px + gap + w <= width ? px + gap : px - w - gap;
+    const ty =
+      py + gap + h <= frame.current.clientHeight ? py + gap : py - h - gap;
+    el.style.left = Math.max(0, tx) + "px";
+    el.style.top = Math.max(0, ty) + "px";
+  }
+  useLayoutEffect(() => {
+    if (!readings.length) return;
+    const at = pointer.current;
+    placeTooltip(at?.x ?? x(active), at?.y ?? y(readings[0].values[active]));
+  });
+  function clearTooltip() {
+    pointer.current = null;
+    setFocus(null);
+  }
   const stride = Math.max(
     1,
     Math.ceil(count / Math.max(2, Math.floor((right - left) / 58))),
@@ -92,22 +117,35 @@ export function ChartFigure({
           ref={frame}
           tabIndex={0}
           role="group"
-          aria-label={(title || "图表") + "，左右方向键查看数值"}
-          aria-describedby={active === null ? undefined : tipId}
+          aria-label={
+            (title || "图表") +
+            (active === null ? "" : "，" + labels[active]) +
+            "，左右方向键查看数值"
+          }
+          aria-describedby={readings.length ? tipId : undefined}
           onPointerMove={(e) => {
-            const px =
-              e.clientX - e.currentTarget.getBoundingClientRect().left - left;
-            setFocus(
-              clampIndex(
-                bar
-                  ? Math.floor(px / band)
-                  : Math.round((px / (right - left)) * (count - 1)),
-              ),
+            const rect = e.currentTarget.getBoundingClientRect();
+            const px = e.clientX - rect.left,
+              py = e.clientY - rect.top;
+            if (px < left || px > right || py < top || py > bottom) {
+              clearTooltip();
+              return;
+            }
+            const i = clampIndex(
+              bar
+                ? Math.floor((px - left) / band)
+                : Math.round(((px - left) / (right - left)) * (count - 1)),
             );
+            pointer.current = { x: px, y: py };
+            if (i === active) placeTooltip(px, py);
+            else setFocus(i);
           }}
-          onPointerLeave={() => setFocus(null)}
-          onFocus={() => setFocus(0)}
-          onBlur={() => setFocus(null)}
+          onPointerLeave={clearTooltip}
+          onFocus={() => {
+            pointer.current = null;
+            setFocus(0);
+          }}
+          onBlur={clearTooltip}
           onKeyDown={(e) => {
             const steps = {
               ArrowLeft: (active ?? 0) - 1,
@@ -117,7 +155,11 @@ export function ChartFigure({
             };
             if (!Object.hasOwn(steps, e.key)) return;
             e.preventDefault();
-            setFocus(clampIndex(steps[e.key]));
+            pointer.current = null;
+            const next = clampIndex(steps[e.key]);
+            setFocus(next);
+            if (next === active && readings.length)
+              placeTooltip(x(active), y(readings[0].values[active]));
           }}
         >
           {width > 0 && (
@@ -255,7 +297,7 @@ export function ChartFigure({
                   </text>
                 );
               })}
-              {active !== null && (
+              {readings.length > 0 && (
                 <line
                   className="series-crosshair"
                   x1={x(active)}
@@ -266,21 +308,23 @@ export function ChartFigure({
               )}
             </svg>
           )}
-          {active !== null && (
-            <output className="ref-chart-tip" id={tipId}>
-              {labels[active]}
-              {shown
-                .filter((s) => s.values[active] != null)
-                .map((s, i) => (
-                  <span key={i}>
-                    {s.name}{" "}
-                    <b>
-                      {formatValue(s.values[active])}
-                      {unit}
-                    </b>
-                  </span>
-                ))}
-            </output>
+          {readings.length > 0 && (
+            <div
+              className="ref-chart-tip"
+              ref={tooltip}
+              id={tipId}
+              role="tooltip"
+            >
+              {readings.map((s, i) => (
+                <div key={i} className="series-tip-row">
+                  <span>{s.name}</span>
+                  <b>
+                    {formatValue(s.values[active])}
+                    {unit}
+                  </b>
+                </div>
+              ))}
+            </div>
           )}
         </div>
         {showLegend && (
