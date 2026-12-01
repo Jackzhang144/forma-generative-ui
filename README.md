@@ -74,6 +74,14 @@ OPENAI_API_KEY=在这里粘贴你的密钥
 
 **验证配置**：打开本机工作台，在左下角的工作区菜单查看当前模型。新建对话，输入“画一座灯塔，用滑块调整光束角度”。收到可操作的回答即表明请求已完成；配置错误会显示在该条回答中。
 
+## 联网搜索
+
+输入框旁的地球按钮有三种模式。默认“自动判断”让模型决定什么时候查资料。“始终联网”要求本轮收到服务商的成功检索记录。“关闭联网”适合只使用题面材料的任务。这个选择会在当前浏览器中保存。
+
+联网搜索沿用上面配置的 API Key。只配 DeepSeek 时，Flash 使用 DeepSeek 的 `deepseek_web_search`，Pro 使用其 Responses `web_search`。只配 OpenAI 时，GPT-6.2 Sol 使用 OpenAI 的 `web_search`。两种密钥都配置时沿用 `FORMA_PROVIDER` 的选择，默认 OpenAI。自定义 OpenAI 兼容地址需要支持 Responses 的搜索工具才能联网。[OpenAI 网页搜索](https://developers.openai.com/api/docs/guides/tools-web-search) · [DeepSeek 网页工具](https://api-docs.deepseek.com/guides/web_tools/) · [DeepSeek Responses 模型支持](https://api-docs.deepseek.com/guides/responses_api/)
+
+例如，问“联网查 NASA，Artemis II 在太平洋当地几点溅落？换算成北京时间是哪天？”生成时会显示检索进度，可以点正文引用核对原文，也可以展开“网页来源”查看服务商返回的页面。回答和来源会一起保存在本机。[两端同题实测](docs/web-search.md)
+
 ## 看懂一条回答
 
 1. 打开内置示例或生成一条回答，从回答下方的“…”打开“检查器”。“描述”页显示组件记录和保存的控件值，“事件”页显示生成和补查组件说明的时间线。

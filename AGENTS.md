@@ -9,6 +9,7 @@
 | 服务选择、环境变量与 .env | `server/config.py`、`.env.example` |
 | HTTP、会话和控件状态 | `serve.py`、`server/store.py`、`src/api.js` |
 | 模型输出格式、流解码和组件说明选择 | `server/protocol.txt`、`server/generation.py`、`server/preview.py`、`server/catalog.py` |
+| 联网搜索、供应商事件和回答引用 | `server/web_search.py`、`server/generation.py`、`src/search-sources.jsx` |
 | 组件类型与属性 | `server/components.json`、`server/reference.json` |
 | 表达式、绑定、别名及组件树 | `src/runtime.worker.js`、`src/variants.js` |
 | React 渲染与主题 | 从 `src/widgets.jsx` 进入对应的图表、媒体、行程模块；样式在 `src/` 下的 CSS 文件 |

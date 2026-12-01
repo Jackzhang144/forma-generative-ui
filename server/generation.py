@@ -3,12 +3,22 @@ import re
 import time
 import urllib.error
 import urllib.request
-from . import catalog, store
-from .reading import description
+
+from . import catalog, store, web_search
 from .preview import preview_record
+from .reading import description
 
 COMPONENTS = catalog.COMPONENTS
 KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]{0,63}$")
+
+
+def encodable(record):
+    # Python's JSON decoder accepts isolated UTF-16 surrogates; SQLite and SSE need UTF-8.
+    try:
+        store.encode(record).encode("utf-8")
+        return True
+    except UnicodeEncodeError:
+        return False
 
 
 class Records:
@@ -81,7 +91,7 @@ def context_for(chat, mid):
     return list(reversed(turns)), prior
 
 
-def upstream(api, prompt, turns, effort):
+def upstream(api, prompt, turns, effort, web_mode="auto"):
     if not api.key:
         raise RuntimeError(
             f"尚未配置 {api.key_variable}。请在环境变量或仓库的 .env 中设置后重启服务。"
@@ -93,10 +103,11 @@ def upstream(api, prompt, turns, effort):
         "model": api.model,
         "store": False,
         "stream": True,
-        "instructions": prompt,
+        "instructions": prompt + "\n" + web_search.guidance(web_mode),
         "input": turns,
         "reasoning": {"effort": effort},
         "max_output_tokens": 9000,
+        **web_search.request_options(api, web_mode),
     }
     request = urllib.request.Request(
         api.endpoint,
@@ -120,7 +131,7 @@ def upstream(api, prompt, turns, effort):
         raise RuntimeError(f"连接 {api.name} 失败，请检查本机网络或代理。") from exc
 
 
-def model_records(chat, mid, cancel, api, effort="low"):
+def model_records(chat, mid, cancel, api, effort="low", web_mode="auto"):
     turns, prior = context_for(chat, mid)
     names = catalog.initial_names(turns[-1]["content"], prior)
     for attempt in range(3):
@@ -131,8 +142,14 @@ def model_records(chat, mid, cancel, api, effort="low"):
         raw = ""
         next_preview = 0.0
         previous_preview = None
+        evidence = web_search.SearchEvidence()
+        held = []
         with upstream(
-            api, catalog.instructions(names, final=attempt == 2), turns, effort
+            api,
+            catalog.instructions(names, final=attempt == 2),
+            turns,
+            effort,
+            web_mode,
         ) as stream:
             event_name = ""
             for line in stream:
@@ -149,6 +166,12 @@ def model_records(chat, mid, cancel, api, effort="low"):
                     continue
                 packet = json.loads(data)
                 kind = packet.get("type") or event_name
+                if web_mode != "off" and evidence.observe(kind, packet):
+                    yield "web_search", None
+                if held and evidence.completed:
+                    for record in held:
+                        yield "item", record
+                    held.clear()
                 if kind in ("response.output_text.delta", "response.refusal.delta"):
                     delta = packet.get("delta", "")
                     raw += delta
@@ -161,9 +184,18 @@ def model_records(chat, mid, cancel, api, effort="low"):
                                 requested = record.get("names") or []
                         elif requested is None:
                             emitted = True
-                            yield "item", record
+                            if web_mode == "on" and not evidence.completed:
+                                held.append(record)
+                            else:
+                                yield "item", record
                     now = time.monotonic()
-                    if requested is None and parser.buffer and now >= next_preview:
+                    allow_preview = web_mode != "on" or evidence.completed
+                    if (
+                        allow_preview
+                        and requested is None
+                        and parser.buffer
+                        and now >= next_preview
+                    ):
                         next_preview = now + 0.035
                         preview = preview_record(parser.buffer)
                         if preview is not None and preview != previous_preview:
@@ -179,13 +211,31 @@ def model_records(chat, mid, cancel, api, effort="low"):
                     raise RuntimeError("模型未完成这一轮生成。已收到的组件可以重试。")
         if not completed:
             return
+        if evidence.calls or evidence.sources:
+            yield "web_results", evidence.result(raw)
         if requested is None:
+            if web_mode == "on" and not evidence.completed:
+                raise RuntimeError(
+                    "本次未收到服务商成功检索网页的记录，请重试联网搜索。"
+                )
+            linked = evidence.linked_text(raw)
+            if emitted and linked != raw:
+                yield (
+                    "linked",
+                    [
+                        (original, revised)
+                        for original, revised in zip(
+                            Records().feed(raw), Records().feed(linked)
+                        )
+                        if encodable(revised)
+                    ],
+                )
             if (
                 not emitted
                 and raw.strip()
                 and not raw.lstrip().startswith(("{", "[", "`"))
             ):
-                yield "item", {"type": "intro", "text": raw.strip()}
+                yield "item", {"type": "intro", "text": linked.strip()}
             if parser.skipped or parser.buffer.strip().startswith("{"):
                 yield "partial", None
             yield "complete", None
@@ -223,7 +273,7 @@ def model_records(chat, mid, cancel, api, effort="low"):
         )
 
 
-def generate(chat, mid, cancel, emit, api, effort="low"):
+def generate(chat, mid, cancel, emit, api, effort="low", web_mode="auto"):
     started = time.monotonic()
     intro, nodes, events = "", [], []
     parents = {"root": 0}
@@ -242,11 +292,7 @@ def generate(chat, mid, cancel, emit, api, effort="low"):
 
     def accept(item, preview=False):
         nonlocal intro, ignored
-        # JSON permits isolated UTF-16 surrogates. Neither SSE nor SQLite can
-        # encode one, including inside a table cell delivered by the provider.
-        try:
-            store.encode(item).encode("utf-8")
-        except UnicodeEncodeError:
+        if not encodable(item):
             if not preview:
                 ignored += 1
             return None
@@ -285,9 +331,9 @@ def generate(chat, mid, cancel, emit, api, effort="low"):
         note("node", kind)
         return "node", {"node": node}
 
-    note("start", "请求模型", model=api.model)
+    note("start", "请求模型", model=api.model, webMode=web_mode)
     try:
-        for kind, value in model_records(chat, mid, cancel, api, effort):
+        for kind, value in model_records(chat, mid, cancel, api, effort, web_mode):
             if kind == "preview":
                 out = accept(value, preview=True)
                 if out:
@@ -297,6 +343,39 @@ def generate(chat, mid, cancel, emit, api, effort="low"):
                 if out:
                     store.save_reply(mid, intro, nodes, events)
                     emit(out[0], {**out[1], "event": events[-1]})
+            elif kind == "linked":
+                # Resolve provider offsets only after the final content parts arrive.
+                # Update the text of already accepted records; keep the saved component tree.
+                parts = [
+                    v["text"]
+                    for _, v in value
+                    if v.get("type") == "intro" and isinstance(v.get("text"), str)
+                ]
+                if parts:
+                    intro = "\n\n".join(s.strip() for s in parts).strip()[:24000]
+                accepted = {n["id"]: n for n in nodes}
+                for original, revised in value:
+                    ident = original.get("id")
+                    node = accepted.get(ident) if isinstance(ident, str) else None
+                    props = revised.get("props")
+                    if (
+                        node
+                        and original.get("type") == node["type"]
+                        and (original.get("parent") or "root") == node["parent"]
+                        and original.get("props") == node["props"]
+                        and isinstance(props, dict)
+                        and isinstance(props.get("text"), str)
+                    ):
+                        node["props"]["text"] = props["text"]
+                store.save_reply(mid, intro, nodes, events)
+                emit("linked", {"text": intro, "nodes": nodes})
+            elif kind in ("web_search", "web_results"):
+                if kind == "web_search":
+                    note(kind, "正在检索网页")
+                else:
+                    note(kind, "网页检索结果", **value)
+                store.save_reply(mid, intro, nodes, events)
+                emit(kind, {"event": events[-1]})
             elif kind == "complete":
                 finished = True
             elif kind == "partial":

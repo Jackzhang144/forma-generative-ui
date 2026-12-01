@@ -14,6 +14,7 @@ import {
 import { RenderedUI, Markdown } from "./widgets";
 import { Gallery, SearchBox } from "./gallery";
 import { Inspector } from "./inspector";
+import { SearchSources } from "./search-sources";
 import {
   api,
   generate,
@@ -51,6 +52,18 @@ function App() {
   const [showLatest, setShowLatest] = useState(false);
   const [mode, setMode] = useState("Chat");
   const [effort, setEffort] = useState("medium");
+  const [webMode, setWebMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem("forma.webSearch");
+      if (["on", "off"].includes(saved)) return saved;
+    } catch {}
+    return "auto";
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("forma.webSearch", webMode);
+    } catch {}
+  }, [webMode]);
   const [pins, setPins] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("forma.pinned"));
@@ -319,6 +332,11 @@ function App() {
           chatId: isNew ? null : route,
           requestId: rid,
           effort,
+          webSearch: retry
+            ? (messages
+                .find((m) => m.id === retry)
+                ?.events.find((e) => e.kind === "start")?.webMode ?? webMode)
+            : webMode,
           prompt: text,
           retry: retry || null,
         },
@@ -371,7 +389,14 @@ function App() {
               nodes: [...m.nodes, data.node],
               events: [...m.events, data.event],
             }));
-          } else if (type === "lookup") {
+          } else if (type === "linked") {
+            patch(id, mid, (m) => ({
+              ...m,
+              text: data.text,
+              nodes: data.nodes,
+              preview: undefined,
+            }));
+          } else if (["lookup", "web_search", "web_results"].includes(type)) {
             patch(id, mid, (m) => ({
               ...m,
               events: [...m.events, data.event],
@@ -585,6 +610,7 @@ function App() {
                         id={m.id}
                         live={!!busy[route] && m.status === "streaming"}
                       >
+                        <SearchSources message={m} />
                         {(m.preview?.text || m.text) && (
                           <Markdown text={m.preview?.text ?? m.text} chat />
                         )}
@@ -701,6 +727,8 @@ function App() {
                   go,
                   effort,
                   setEffort,
+                  webMode,
+                  setWebMode,
                   notice,
                 }}
                 change={changeDraft}

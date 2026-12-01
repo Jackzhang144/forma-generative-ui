@@ -6,6 +6,7 @@ import {
   ChevronDown,
   CircleDashed,
   Folder,
+  Globe,
   MessageCircle,
   PanelLeftOpen,
   Sparkles,
@@ -561,6 +562,8 @@ export function Composer({
   go,
   effort,
   setEffort,
+  webMode,
+  setWebMode,
   model,
   notice,
 }) {
@@ -605,6 +608,7 @@ export function Composer({
     }
   }
   const effortLabel = effort[0].toUpperCase() + effort.slice(1);
+  const webModes = { auto: "自动判断", on: "始终联网", off: "关闭联网" };
   return (
     <form
       className={
@@ -648,6 +652,20 @@ export function Composer({
         }}
       />
       <div className="composer-end">
+        <Menu
+          label={"联网搜索 · " + webModes[webMode]}
+          className={"web-mode web-" + webMode}
+          items={[
+            ["联网搜索"],
+            ...Object.entries(webModes).map(([id, name]) => [
+              name,
+              () => setWebMode(id),
+              id === webMode,
+            ]),
+          ]}
+        >
+          <Globe size={19} />
+        </Menu>
         <Menu
           label="推理强度"
           className="effort"

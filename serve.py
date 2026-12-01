@@ -220,6 +220,9 @@ class Handler(BaseHTTPRequestHandler):
         effort = body.get("effort", "low")
         if effort not in ("low", "medium", "high"):
             raise ValueError("推理强度不正确。")
+        web_mode = body.get("webSearch", "auto")
+        if web_mode not in ("auto", "on", "off"):
+            raise ValueError("联网搜索模式不正确。")
         prompt = body.get("prompt", "")
         chat = body.get("chatId")
         retry = body.get("retry")
@@ -279,7 +282,7 @@ class Handler(BaseHTTPRequestHandler):
             if replay:
                 emit("restore", {"chatId": chat})
             else:
-                generation.generate(chat, mid, stop, emit, self.server.api, effort)
+                generation.generate(chat, mid, stop, emit, self.server.api, effort, web_mode)
         finally:
             if not replay:
                 with LOCK:

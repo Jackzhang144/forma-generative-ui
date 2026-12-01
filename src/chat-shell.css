@@ -495,6 +495,42 @@
   background: white;
   margin-left: 4px;
 }
+.composer-end .web-on {
+  color: #8ebeff;
+  background: #23364b;
+}
+.search-activity,
+.search-sources {
+  margin: 0 0 12px;
+  color: var(--quiet);
+  font-size: 13px;
+  line-height: 20px;
+}
+.search-activity,
+.search-sources summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.search-sources summary {
+  width: fit-content;
+  cursor: pointer;
+  list-style: none;
+}
+.search-sources summary::-webkit-details-marker { display: none; }
+.search-sources[open] summary svg:last-child { transform: rotate(180deg); }
+.search-sources ul {
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  max-height: 250px;
+  overflow: auto;
+  border: 1px solid var(--ref-line, #444);
+  border-radius: 12px;
+  list-style: none;
+}
+.search-sources li { padding: 5px 0; }
+.search-sources a { color: var(--fg); text-decoration: underline; overflow-wrap: anywhere; }
+.search-sources small { display: block; font-size: 12px; }
 .composer-end .commit:hover {
   color: #090909;
   background: #eee;
