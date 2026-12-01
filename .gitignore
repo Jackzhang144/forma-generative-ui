@@ -1,0 +1,17 @@
+.data/
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+*.db
+*.db-*
+node_modules/
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.venv/
+.env
+.env.*
+*.log
+*.pid
+.DS_Store

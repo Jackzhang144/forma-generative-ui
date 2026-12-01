@@ -1,0 +1,4 @@
+{"type":"intro","text":"来做一道概率单选题。选完就能看解析。"}
+{"id":"probability","parent":"root","type":"card","props":{"title":"概率小测验","icon":"book","tone":"teal"}}
+{"id":"draw","parent":"probability","type":"quiz","props":{"question":"一个袋子里有 3 个红球和 2 个蓝球。每次随机摸出一个球，摸出后不放回。连续摸两次，恰好摸到一个红球和一个蓝球的概率是多少？","options":["3/10","2/5","1/2","3/5"],"answer":3,"explanation":"恰好一红一蓝有两种互斥的顺序：先红后蓝，概率是 3/5 × 2/4；先蓝后红，概率是 2/5 × 3/4。两者相加得到 3/5。","bind":"drawAnswer"}}
+{"id":"hint","parent":"probability","type":"popover","props":{"label":"需要一点提示？","text":"想想红球可以在第几次摸到。第一次摸完后，袋里还剩几个球？"}}

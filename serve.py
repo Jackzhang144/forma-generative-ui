@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import math
+import mimetypes
+import os
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from server import generation, store
+from server.examples import EXAMPLES
+
+ROOT = Path(__file__).resolve().parent
+PUBLIC = ROOT / "public"
+ACTIVE = {}
+LOCK = threading.Lock()
+LOCAL = {"localhost", "127.0.0.1", "::1"}
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "Forma/1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def send_bytes(self, code, data, mime, cache="no-store"):
+        self.send_response(code)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", cache)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+        )
+        self.end_headers()
+        self.wfile.write(data)
+
+    def reply(self, value, code=200):
+        self.send_bytes(
+            code, store.encode(value).encode(), "application/json; charset=utf-8"
+        )
+
+    def trusted(self, write=False):
+        try:
+            host = self.headers.get("Host", "")
+            ok = urlsplit("//" + host).hostname in LOCAL
+            origin = self.headers.get("Origin")
+            if write and origin and origin != "http://" + host:
+                ok = False
+        except ValueError:
+            ok = False
+        if not ok:
+            self.reply({"error": "请从本机工作台访问。"}, 403)
+        return ok
+
+    def payload(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        if length < 0 or length > 64000:
+            raise ValueError("请求内容过长。")
+        obj = json.loads(self.rfile.read(length) or b"{}")
+        if not isinstance(obj, dict):
+            raise ValueError("请求格式不正确。")
+        return obj
+
+    def do_GET(self):
+        if not self.trusted():
+            return
+        path = unquote(urlsplit(self.path).path)
+        if path == "/api/bootstrap":
+            examples = [
+                {
+                    k: e[k]
+                    for k in (
+                        "key",
+                        "title",
+                        "category",
+                        "description",
+                        "icon",
+                        "color",
+                        "prompt",
+                    )
+                }
+                for e in EXAMPLES.values()
+            ]
+            self.reply(
+                {
+                    "model": store.MODEL,
+                    "configured": bool(os.getenv("OPENAI_API_KEY")),
+                    "chats": store.list_chats(),
+                    "examples": examples,
+                    "components": list(generation.COMPONENTS),
+                    "defaultId": "example-wave",
+                }
+            )
+        elif re.fullmatch(r"/api/chats/[\w-]+", path):
+            chat_id = path.rsplit("/", 1)[1]
+            item = store.chat_detail(chat_id)
+            if item is None and chat_id.startswith("example-"):
+                preset = chat_id[len("example-") :]
+                if preset in EXAMPLES:
+                    item = store.chat_detail(store.open_example(preset))
+            self.reply(item or {"error": "对话不存在。"}, 200 if item else 404)
+        elif path.startswith("/api/"):
+            self.reply({"error": "未找到接口。"}, 404)
+        else:
+            file = (PUBLIC / (path.lstrip("/") or "index.html")).resolve()
+            if PUBLIC not in file.parents or not file.is_file():
+                self.reply({"error": "未找到资源。"}, 404)
+                return
+            mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+            self.send_bytes(200, file.read_bytes(), mime, "no-cache")
+
+    def do_POST(self):
+        if not self.trusted(True):
+            return
+        path = urlsplit(self.path).path
+        try:
+            body = self.payload()
+            if path == "/api/generate":
+                self.chat(body)
+            elif re.fullmatch(r"/api/examples/[a-z]+", path):
+                key = path.rsplit("/", 1)[1]
+                if key not in EXAMPLES:
+                    raise KeyError(key)
+                self.reply({"id": store.open_example(key)})
+            elif re.fullmatch(r"/api/messages/[\w-]+/stop", path):
+                mid = path.split("/")[3]
+                with LOCK:
+                    event = ACTIVE.get(mid)
+                    if event:
+                        event.set()
+                self.reply({"requested": bool(event)})
+            else:
+                self.reply({"error": "未找到接口。"}, 404)
+        except (ValueError, TypeError) as exc:
+            self.reply({"error": str(exc)[:220]}, 400)
+        except KeyError:
+            self.reply({"error": "找不到这一项。"}, 404)
+
+    def do_PATCH(self):
+        if not self.trusted(True):
+            return
+        path = urlsplit(self.path).path
+        if not re.fullmatch(r"/api/messages/[\w-]+/state", path):
+            return self.reply({"error": "未找到接口。"}, 404)
+        try:
+            changes = self.payload().get("changes")
+            if not isinstance(changes, dict) or len(changes) > 160:
+                raise ValueError("状态格式不正确。")
+            for key, v in changes.items():
+                if (
+                    not isinstance(key, str)
+                    or not generation.KEY.fullmatch(key)
+                    or key
+                    in (
+                        "__proto__",
+                        "constructor",
+                        "prototype",
+                    )
+                ):
+                    raise ValueError("状态名不正确。")
+                if (
+                    isinstance(v, list)
+                    and len(v) <= 32
+                    and all(isinstance(x, str) and len(x) <= 80 for x in v)
+                ):
+                    continue
+                if (
+                    not isinstance(v, (int, float, str, bool))
+                    or (isinstance(v, str) and len(v) > 3000)
+                    or (isinstance(v, (float, int)) and not math.isfinite(v))
+                ):
+                    raise ValueError("状态值不正确。")
+            self.reply({"state": store.change_state(path.split("/")[3], changes)})
+        except (ValueError, TypeError, OverflowError) as exc:
+            self.reply({"error": str(exc)[:180]}, 400)
+        except KeyError:
+            self.reply({"error": "找不到回答。"}, 404)
+
+    def chat(self, body):
+        effort = body.get("effort", "low")
+        if effort not in ("low", "medium", "high"):
+            raise ValueError("推理强度不正确。")
+        prompt = body.get("prompt", "")
+        chat = body.get("chatId")
+        retry = body.get("retry")
+        rid = body.get("requestId", "")
+        if not isinstance(rid, str) or not re.fullmatch(r"[0-9a-f-]{20,40}", rid):
+            raise ValueError("请求标识不正确。")
+        if (chat is not None and not isinstance(chat, str)) or (
+            retry is not None and not isinstance(retry, str)
+        ):
+            raise ValueError("对话标识不正确。")
+        if (
+            not isinstance(prompt, str)
+            or len(prompt) > 5000
+            or (not retry and not prompt.strip())
+        ):
+            raise ValueError("请输入 1 至 5000 个字符。")
+        with LOCK:
+            try:
+                chat, mid, replay = store.start_turn(chat, prompt.strip(), rid, retry)
+            except ValueError as exc:
+                self.reply({"error": str(exc)}, 409)
+                return
+            if not replay:
+                stop = threading.Event()
+                ACTIVE[mid] = stop
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache, no-transform")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        connected = True
+
+        def emit(kind, value):
+            nonlocal connected
+            if not connected:
+                return
+            try:
+                self.wfile.write(
+                    (
+                        "event: " + kind + "\ndata: " + store.encode(value) + "\n\n"
+                    ).encode()
+                )
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                connected = False
+
+        try:
+            emit(
+                "start",
+                {
+                    "chatId": chat,
+                    "messageId": mid,
+                    "model": store.MODEL,
+                    "replay": replay,
+                },
+            )
+            if replay:
+                emit("restore", {"chatId": chat})
+            else:
+                generation.generate(chat, mid, stop, emit, effort)
+        finally:
+            if not replay:
+                with LOCK:
+                    ACTIVE.pop(mid, None)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Forma local generative UI workbench")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--data-dir", type=Path, default=ROOT / ".data")
+    args = parser.parse_args()
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    store.init(args.data_dir / "forma.sqlite3")
+    print("Forma · http://127.0.0.1:%d" % server.server_port, flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

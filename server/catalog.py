@@ -1,0 +1,110 @@
+import json
+import re
+from pathlib import Path
+
+HERE = Path(__file__).parent
+BASE = json.loads((HERE / "components.json").read_text())
+REFERENCE = json.loads((HERE / "reference.json").read_text())
+GROUPS = {
+    "layout": "card section grid row stack tabs tab details carousel slide divider spacer".split(),
+    "type": "heading text markdown caption badge callout quote list steps table stat progress code math timeline icon link".split(),
+    "controls": "slider number input select segments radio toggle button checkbox textarea date color stepper rating popover".split(),
+    "charts": "plot bars donut vector swatch matrix scatter heatmap diagram segmented-bar".split(),
+    "learning": [
+        "quiz",
+        "flashcard",
+        "tabs",
+        "tab",
+        "steps",
+        "math",
+        "flashcard-flip",
+        "learning-course-icon",
+        "learning-course-reminder-time-picker",
+    ],
+    "motion": [],
+    "media": ["image", "link"],
+    "travel": [],
+}
+COMPONENTS = dict(BASE)
+for family, entries in REFERENCE.items():
+    COMPONENTS.update(entries)
+    GROUPS[family].extend(entries)
+PROTOCOL = (HERE / "protocol.txt").read_text().strip()
+ROUTES = [
+    (r"\bsvg\b|矢量|插画|插图|示意图|画一|画个|画张|手绘|绘制|贺卡|生日礼物|illustration|vector drawing", "svg vector"),
+    (r"测验|出.{0,3}题|选择题|quiz|trivia|flash.?card|记忆卡|抽认卡", "quiz flashcard"),
+    (r"颜色|配色|混色|灰度|rgb|colou?r|色块", "swatch color slider stat"),
+    (
+        r"波形|示波|正弦|函数|oscillo|sine|waveform|function plot",
+        "plot segments slider",
+    ),
+    (r"图表|折线|面积图|柱状|比较趋势|chart|graph|bar plot|趋势", "chart bars"),
+    (r"热力图|heatmap|卷积", "heatmap matrix"),
+    (r"饼图|环形图|预算|pie chart|donut", "pie-chart donut segmented-bar"),
+    (r"流程图|diagram|flowchart|散点|scatter", "diagram scatter"),
+    (
+        r"航班|机场|机票|flight|airport|itinerary",
+        "flight-search-controls flight-airport-picker flight-calendar-modal flight-passenger-popover flight-row-header flight-selection-region flight-results-filter-control flight-booking-continue",
+    ),
+    (
+        r"动效|动画|animation|skeleton|骨架|loading|加载",
+        "loading-block shimmer-text transition animate-group animate-item lottie",
+    ),
+    (r"滑动卡|卡片堆|swipe|轮播|carousel", "swipe-stack slide carousel"),
+    (r"表格|table|对照表", "table table-section table-row table-cell"),
+    (
+        r"文档|markdown|摘要|citation|引用|video|视频|地图|map",
+        "page-snapshot-prose citation-pill youtube legacy-map-thumbnail",
+    ),
+    (
+        r"表单|标签输入|弹窗|下拉|form|dialog|tag input",
+        "form chip-input host-modal select input",
+    ),
+]
+CORE = {
+    "card",
+    "text",
+    "grid",
+    "row",
+    "stack",
+    "heading",
+    "markdown",
+    "slider",
+    "button",
+}
+
+
+def initial_names(prompt, previous=()):
+    chosen = list(
+        dict.fromkeys(n for n in previous if n in COMPONENTS and n not in CORE)
+    )[:10]
+    for pattern, words in ROUTES:
+        if re.search(pattern, prompt, re.I):
+            chosen.extend(words.split())
+    # An explicitly named component should always be documented even in an unusual request.
+    chosen.extend(
+        word
+        for word in re.findall(r"[a-z][a-z0-9-]*", prompt.lower())
+        if word in COMPONENTS and word not in CORE
+    )
+    return list(dict.fromkeys(chosen))[:28]
+
+
+def expand(requested):
+    if not isinstance(requested, list):
+        return []
+    found = []
+    for item in requested[:10]:
+        if isinstance(item, str):
+            found.extend(GROUPS.get(item, [item] if item in COMPONENTS else []))
+    return list(dict.fromkeys(found))[:75]
+
+
+def instructions(names, final=False):
+    docs = "\n".join(
+        f"{name}: {COMPONENTS[name]}"
+        for name in dict.fromkeys(names)
+        if name in COMPONENTS
+    )
+    end = "\nUse the supplied schemas now; emit the answer directly." if final else ""
+    return PROTOCOL + ("\nSelected component schemas:\n" + docs if docs else "") + end

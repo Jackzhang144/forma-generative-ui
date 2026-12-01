@@ -1,0 +1,110 @@
+def description(nodes):
+    """Build a readable, model-independent alternative to the interactive view."""
+    lines = []
+    for node in nodes:
+        kind, p = node["type"], node["props"]
+        title = p.get("label") or p.get("title") or ""
+        if kind in (
+            "card",
+            "section",
+            "heading",
+            "title",
+            "flight-stage",
+            "flight-search-controls",
+        ):
+            value = p.get("title") or p.get("text")
+            if value:
+                lines.append("### " + str(value))
+        elif kind in (
+            "text",
+            "markdown",
+            "callout",
+            "quote",
+            "caption",
+            "text-only-markdown",
+            "page-snapshot-prose",
+            "bold",
+            "italic",
+            "blockquote",
+            "excerpt",
+            "reveal",
+        ):
+            value = p.get("text")
+            if isinstance(value, str) and "{{" not in value:
+                lines.append(value)
+        elif kind == "slider":
+            lines.append(
+                f"- {title or '滑块'}　{p.get('min', 0)}–{p.get('max', 100)} {p.get('unit', '')}".rstrip()
+            )
+        elif kind in (
+            "radio",
+            "radio-group",
+            "select",
+            "segments",
+            "segmented-control",
+            "native-menu",
+            "quiz",
+        ):
+            choices = (
+                [
+                    str(v.get("label", "") if isinstance(v, dict) else v)
+                    for v in p.get("options", [])
+                    if isinstance(v, (str, int, float, dict))
+                ]
+                if isinstance(p.get("options"), list)
+                else []
+            )
+            if choices:
+                lines.append(
+                    "- "
+                    + str(p.get("question") or title or "选项")
+                    + "　"
+                    + " / ".join(choices[:12])
+                )
+        elif kind in ("plot", "chart"):
+            series = p.get("series")
+            if isinstance(series, list):
+                labels = [
+                    str(s.get("label", "曲线")) for s in series if isinstance(s, dict)
+                ]
+                if labels:
+                    lines.append("- " + str(title or "图像") + "　" + "、".join(labels))
+        elif kind == "math" and isinstance(p.get("latex"), str):
+            lines.append("$$\n" + p["latex"] + "\n$$")
+        elif kind == "flashcard":
+            lines.extend([str(p.get("front", "")), str(p.get("back", ""))])
+        elif kind == "image":
+            lines.append(str(p.get("alt") or p.get("caption") or "图片"))
+        elif (
+            kind
+            in (
+                "vector",
+                "swatch",
+                "number",
+                "input",
+                "progress",
+                "stat",
+                "heatmap",
+                "bars",
+                "donut",
+            )
+            and title
+        ):
+            lines.append("- " + str(title))
+        elif kind == "flight-row-header":
+            data = [
+                str(p[k])
+                for k in ("airline", "from", "depart", "to", "arrive", "price")
+                if p.get(k)
+            ]
+            if data:
+                lines.append("- " + " · ".join(data))
+        elif (
+            title
+            and isinstance(title, str)
+            and kind not in ("tab", "slide", "grid-item", "flow-item")
+        ):
+            lines.append("- " + title)
+        if len(lines) >= 26:
+            break
+    return "\n\n".join(s for s in lines if s and "{{" not in s)[:4500]

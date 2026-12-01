@@ -1,0 +1,828 @@
+"""Curated conversations using exactly the same node format as model answers."""
+
+from .stylebook import stylebook
+
+
+def node(ident, component, parent="root", **props):
+    return {"id": ident, "type": component, "parent": parent, "props": props}
+
+
+def range_input(ident, parent, label, bind, lo, hi, step, default, unit="", digits=0):
+    return node(
+        ident,
+        "slider",
+        parent,
+        label=label,
+        bind=bind,
+        min=lo,
+        max=hi,
+        step=step,
+        default=default,
+        unit=unit,
+        digits=digits,
+    )
+
+
+def example(key, title, category, description, icon, color, prompt, intro, nodes):
+    return dict(
+        key=key,
+        title=title,
+        category=category,
+        description=description,
+        icon=icon,
+        color=color,
+        prompt=prompt,
+        intro=intro,
+        nodes=nodes,
+    )
+
+
+WAVE = example(
+    "wave",
+    "波形与振幅",
+    "信号与声音",
+    "调节频率和振幅，比较四种周期信号。",
+    "wave",
+    "violet",
+    "做一个波形实验室，让我直观看到频率和振幅怎样改变波形。",
+    "可以。拖动频率看波峰靠近或散开，调节振幅看波峰变高或变低。你也可以切换波形，比较同一组参数的效果。",
+    [
+        node(
+            "card",
+            "card",
+            title="波形实验室",
+            subtitle="周期信号发生器",
+            icon="wave",
+            tone="violet",
+        ),
+        node(
+            "scope",
+            "plot",
+            "card",
+            title="信号输出",
+            xMin=0,
+            xMax=1,
+            yMin=-1.5,
+            yMax=1.5,
+            xUnit="s",
+            yUnit="V",
+            animate=True,
+            theme="dark",
+            series=[
+                {
+                    "label": "输出波形",
+                    "expr": "amp * wave(shape, 2*pi*(freq*x - t*0.28))",
+                    "color": "violet",
+                }
+            ],
+        ),
+        node(
+            "shape",
+            "segments",
+            "card",
+            label="波形",
+            bind="shape",
+            default="sine",
+            options=[
+                {"label": "正弦波", "value": "sine"},
+                {"label": "方波", "value": "square"},
+                {"label": "三角波", "value": "triangle"},
+                {"label": "锯齿波", "value": "saw"},
+            ],
+        ),
+        node("controls", "grid", "card", columns=2),
+        range_input("freq", "controls", "频率", "freq", 0.5, 8, 0.1, 2, "Hz", 1),
+        range_input("amp", "controls", "振幅", "amp", 0.1, 1.5, 0.05, 1, "V", 2),
+    ],
+)
+
+GRAY = example(
+    "gray",
+    "灰度与半调",
+    "图像与色彩",
+    "同一个像素值如何变成明暗不同的点阵。",
+    "palette",
+    "teal",
+    "连续的灰度，怎样用黑白两种颜色印出来？",
+    "左边是连续灰度，右边用 4 × 4 的有序阈值矩阵近似同样的亮度。拖动滑块，看看白点怎样增加。",
+    [
+        node(
+            "card",
+            "card",
+            title="半调印刷实验",
+            subtitle="连续色调与有序抖动",
+            icon="palette",
+            tone="teal",
+        ),
+        node("panes", "grid", "card", columns=2),
+        node(
+            "color",
+            "swatch",
+            "panes",
+            label="原始灰度",
+            color="{{rgb(gray,gray,gray)}}",
+            detail="{{hex(gray,gray,gray)}}",
+        ),
+        node(
+            "dots",
+            "matrix",
+            "panes",
+            size=4,
+            label="半调像素",
+            values=[
+                "{{gray > " + str(round((i + 0.5) * 255 / 16)) + " ? 255 : 0}}"
+                for i in [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+            ],
+        ),
+        range_input("gray", "card", "像素灰度", "gray", 0, 255, 1, 128),
+        node(
+            "note",
+            "callout",
+            "card",
+            tone="teal",
+            title="观察",
+            text="抖动块只有 17 个亮度台阶，原始灰度有 256 级。",
+        ),
+    ],
+)
+
+BELL = example(
+    "bell",
+    "正态分布的形状",
+    "概率与统计",
+    "移动均值，比较标准差与曲线宽度。",
+    "chart",
+    "blue",
+    "让我动手试试均值和标准差如何改变正态分布。",
+    "均值决定曲线中心，标准差决定数据分散的程度。曲线下的总面积始终为 1。",
+    [
+        node(
+            "card",
+            "card",
+            title="正态分布",
+            subtitle="概率密度曲线",
+            icon="chart",
+            tone="blue",
+        ),
+        node(
+            "density",
+            "plot",
+            "card",
+            title="概率密度",
+            xMin=-6,
+            xMax=6,
+            yMin=0,
+            yMax=1,
+            theme="light",
+            series=[
+                {
+                    "label": "概率密度",
+                    "expr": "exp(-pow(x-mu,2)/(2*pow(sd,2)))/(sd*sqrt(2*pi))",
+                    "color": "blue",
+                }
+            ],
+        ),
+        node("inputs", "grid", "card", columns=2),
+        range_input("mu", "inputs", "均值 μ", "mu", -3, 3, 0.1, 0, "", 1),
+        range_input("sd", "inputs", "标准差 σ", "sd", 0.4, 2.5, 0.1, 1, "", 1),
+        node("more", "details", "card", title="查看概率密度公式"),
+        node(
+            "formula",
+            "math",
+            "more",
+            latex=r"f(x)=\frac{1}{\sigma\sqrt{2\pi}}\,e^{-\frac{(x-\mu)^2}{2\sigma^2}}",
+        ),
+    ],
+)
+
+BEZIER = example(
+    "bezier",
+    "贝塞尔曲线",
+    "几何与运动",
+    "移动控制点，观察一条二次曲线怎样弯折。",
+    "orbit",
+    "rose",
+    "如何用一个控制点改变曲线的走向？",
+    "两端的位置固定。中间的控制点像一根牵引线，改变它的坐标就能改变曲线的弯曲程度。",
+    [
+        node(
+            "card",
+            "card",
+            title="贝塞尔曲线",
+            subtitle="二次曲线与控制点",
+            icon="orbit",
+            tone="rose",
+        ),
+        node(
+            "drawing",
+            "vector",
+            "card",
+            width=500,
+            height=210,
+            label="二次贝塞尔曲线",
+            background="#fcf4f5",
+            elements=[
+                {
+                    "shape": "polyline",
+                    "points": "30,175 {{cx}},{{cy}} 470,55",
+                    "fill": "none",
+                    "stroke": "#d8a4b1",
+                    "strokeWidth": 2,
+                    "strokeDasharray": "5 5",
+                },
+                {
+                    "shape": "path",
+                    "d": "M30 175 Q {{cx}} {{cy}} 470 55",
+                    "fill": "none",
+                    "stroke": "#b45278",
+                    "strokeWidth": 5,
+                },
+                {"shape": "circle", "cx": 30, "cy": 175, "r": 6, "fill": "#41263e"},
+                {"shape": "circle", "cx": 470, "cy": 55, "r": 6, "fill": "#41263e"},
+                {
+                    "shape": "circle",
+                    "cx": "{{cx}}",
+                    "cy": "{{cy}}",
+                    "r": 8,
+                    "fill": "#e884a3",
+                    "stroke": "#934365",
+                    "strokeWidth": 2,
+                },
+            ],
+        ),
+        node("coords", "grid", "card", columns=2),
+        range_input("cx", "coords", "控制点 X", "cx", 20, 480, 1, 190),
+        range_input("cy", "coords", "控制点 Y", "cy", 10, 200, 1, 30),
+        node("formula", "math", "card", latex=r"B(t)=(1-t)^2 P_0+2(1-t)tP_1+t^2P_2"),
+    ],
+)
+
+BUDGET = example(
+    "budget",
+    "预算分配",
+    "数据与比较",
+    "用环形图和分项表查看一份示例预算。",
+    "chart",
+    "amber",
+    "用一个可调的图表解释预算分配。",
+    "这是一份示例预算。调节学习投入，环形图、总额和占比会一起变化。",
+    [
+        node(
+            "card",
+            "card",
+            title="每月预算",
+            subtitle="示例数据 · 元",
+            icon="chart",
+            tone="amber",
+        ),
+        node("parts", "grid", "card", columns=2),
+        node(
+            "ring",
+            "donut",
+            "parts",
+            title="支出构成",
+            unit="元",
+            items=[
+                {"label": "生活", "value": 1800, "color": "violet"},
+                {"label": "学习", "value": "{{edu}}", "color": "amber"},
+                {"label": "出行", "value": 600, "color": "teal"},
+            ],
+        ),
+        node("totals", "stack", "parts"),
+        node(
+            "sum", "stat", "totals", label="预算总额", value="{{2400+edu}}", unit="元"
+        ),
+        node(
+            "share",
+            "progress",
+            "totals",
+            label="学习占比",
+            value="{{round(100*edu/(2400+edu))}}",
+            max=100,
+            unit="%",
+        ),
+        range_input("edu", "card", "学习预算", "edu", 0, 2000, 50, 650, "元"),
+        node(
+            "table",
+            "table",
+            "card",
+            columns=["项目", "金额（元）"],
+            rows=[["生活", "1800"], ["学习", "{{edu}}"], ["出行", "600"]],
+        ),
+    ],
+)
+
+REVIEW = example(
+    "review",
+    "声音知识自测",
+    "学习与练习",
+    "用翻面卡和一道小测验复习采样定理。",
+    "book",
+    "blue",
+    "给我一张采样定理的复习卡，再出一道小测验。",
+    "先试着回忆，再翻开卡片核对。下面的小测验会告诉你为什么。",
+    [
+        node(
+            "card",
+            "card",
+            title="采样定理自测",
+            subtitle="知识卡与即时反馈",
+            icon="book",
+            tone="blue",
+        ),
+        node("tabs", "tabs", "card", bind="tab"),
+        node("memory", "tab", "tabs", label="复习卡"),
+        node(
+            "flip",
+            "flashcard",
+            "memory",
+            front="理想带限信号的采样率要满足什么条件？",
+            back="采样率至少是最高频率的两倍。实际工程中会预留过渡带。",
+            bind="flipped",
+        ),
+        node("practice", "tab", "tabs", label="小测验"),
+        node(
+            "quiz",
+            "quiz",
+            "practice",
+            question="最高频率为 4 kHz 时，以下哪种采样率高于理论下限？",
+            options=["4 kHz", "6 kHz", "10 kHz"],
+            answer=2,
+            explanation="理论下限为 2 × 4 = 8 kHz，10 kHz 高于这个值。",
+            bind="answer",
+        ),
+    ],
+)
+
+CONTRAST = example(
+    "contrast",
+    "文字对比度",
+    "颜色与阅读",
+    "选择前景色和背景色，实时比较相对亮度。",
+    "palette",
+    "rose",
+    "想看两种颜色的文字对比度，调色时能同步预览吗？",
+    "分别选中文字色和底色。预览和比值会一起更新，比值越高，两种颜色的相对亮度差异越大。",
+    [
+        node(
+            "panel",
+            "card",
+            title="文字对比度",
+            subtitle="相对亮度与配色",
+            icon="palette",
+            tone="rose",
+        ),
+        node(
+            "preview",
+            "vector",
+            "panel",
+            width=560,
+            height=128,
+            label="文字预览",
+            background="{{bg}}",
+            elements=[
+                {
+                    "shape": "text",
+                    "x": 280,
+                    "y": 74,
+                    "textAnchor": "middle",
+                    "fontSize": 35,
+                    "fill": "{{fg}}",
+                    "label": "Forma · 色彩与阅读",
+                }
+            ],
+        ),
+        node("colors", "grid", "panel", columns=2),
+        node("fg", "color", "colors", label="文字色", bind="fg", default="#46355F"),
+        node("bg", "color", "colors", label="背景色", bind="bg", default="#F2ECFA"),
+        node(
+            "ratio",
+            "stat",
+            "panel",
+            label="对比度",
+            value="{{fixed(contrast(fg,bg),2)}}",
+            unit=": 1",
+        ),
+    ],
+)
+
+PIXELS = [24] * 10 + [24, 24, 232, 24, 24] + [24] * 10
+SMOOTH = []
+for i, v in enumerate(PIXELS):
+    y, x = divmod(i, 5)
+    local = [
+        PIXELS[j * 5 + k]
+        for j in range(max(0, y - 1), min(5, y + 2))
+        for k in range(max(0, x - 1), min(5, x + 2))
+    ]
+    average = sum(local) / len(local)
+    SMOOTH.append(
+        "{{round(" + str(v) + "*(1-mix)+" + str(round(average, 5)) + "*mix)}}"
+    )
+
+KERNEL = example(
+    "kernel",
+    "图像平滑",
+    "图像与色彩",
+    "观察一个亮点如何被邻域平均分散。",
+    "layers",
+    "teal",
+    "用像素热力图展示一个亮点经过均值滤波后的变化。",
+    "原图中央是一颗亮点。提高混合比例，会把每个像素的灰度逐步换成周围 3 × 3 邻域的平均值。",
+    [
+        node(
+            "panel",
+            "card",
+            title="像素平滑实验",
+            subtitle="3 × 3 邻域平均",
+            icon="layers",
+            tone="teal",
+        ),
+        node("panes", "grid", "panel", columns=2),
+        node(
+            "source",
+            "heatmap",
+            "panes",
+            label="原始灰度",
+            columns=5,
+            values=PIXELS,
+            min=0,
+            max=255,
+            color="teal",
+            showValues=True,
+        ),
+        node(
+            "result",
+            "heatmap",
+            "panes",
+            label="混合结果",
+            columns=5,
+            values=SMOOTH,
+            min=0,
+            max=255,
+            color="teal",
+            showValues=True,
+        ),
+        range_input("mix", "panel", "滤波混合比例", "mix", 0, 1, 0.05, 0.5, "", 2),
+        node(
+            "flow",
+            "diagram",
+            "panel",
+            title="计算顺序",
+            nodes=[
+                {"id": "a", "label": "提取邻域"},
+                {"id": "b", "label": "计算均值"},
+                {"id": "c", "label": "混合灰度"},
+            ],
+            edges=[{"from": "a", "to": "b"}, {"from": "b", "to": "c"}],
+        ),
+    ],
+)
+
+
+def catalogue():
+    nodes = [
+        node(
+            "catalog",
+            "card",
+            title="组件图鉴",
+            subtitle="交互组件与排版示例",
+            icon="layers",
+        ),
+        node("nav", "tabs", "catalog", bind="category"),
+    ]
+
+    def add(ident, kind, parent, **props):
+        nodes.append(node(ident, kind, parent, **props))
+
+    for key, title in (
+        ("type", "排版"),
+        ("controls", "控件"),
+        ("graphs", "图表"),
+        ("learn", "学习"),
+    ):
+        add(key, "tab", "nav", label=title)
+    add("intro_section", "section", "type", title="文字与层次")
+    add("head", "heading", "intro_section", text="色彩笔记", level=3)
+    add("line", "row", "intro_section")
+    add("mark", "icon", "line", name="palette", label="配色", tone="teal")
+    add("pill", "badge", "line", text="对照示例", tone="violet")
+    add(
+        "words",
+        "text",
+        "intro_section",
+        text="同一段内容可以由标题、正文、题注和标记组成。",
+    )
+    add("cap", "caption", "intro_section", text="题注适合补充单位、来源和阅读提示。")
+    add("space", "spacer", "type", size=4)
+    add("rule", "divider", "type")
+    add(
+        "note",
+        "markdown",
+        "type",
+        text="**亮度**描述明暗。对于 8 位灰度，像素有 $2^8=256$ 个取值。",
+    )
+    add("q", "quote", "type", text="先改变一个变量，再比较两幅图。", by="实验记录")
+    add("li", "list", "type", items=["固定照明条件", "只调整灰度", "比较观察结果"])
+    add(
+        "hint",
+        "popover",
+        "type",
+        label="如何组合这些元素？",
+        text="行容器横向排列，网格按列分配空间，纵向组按顺序堆叠。",
+    )
+    add(
+        "doc",
+        "link",
+        "type",
+        text="查看范围输入控件的文档",
+        href="https://developer.mozilla.org/en-US/docs/Web/HTML/Element/input/range",
+    )
+    add("box", "grid", "controls", columns=2)
+    add("name", "input", "box", label="样本名称", bind="sample", default="样本 A")
+    add("when", "date", "box", label="记录日期", bind="date", default="")
+    add(
+        "s",
+        "slider",
+        "box",
+        label="亮度",
+        bind="level",
+        min=0,
+        max=255,
+        step=1,
+        default=128,
+    )
+    add(
+        "copies",
+        "number",
+        "box",
+        label="副本数",
+        bind="copies",
+        min=1,
+        max=10,
+        default=2,
+    )
+    add("color", "color", "box", label="标记色", bind="color", default="#8060aa")
+    add(
+        "step",
+        "stepper",
+        "box",
+        label="迭代次数",
+        bind="step",
+        min=0,
+        max=20,
+        default=3,
+    )
+    add(
+        "select",
+        "select",
+        "box",
+        label="观察距离",
+        bind="distance",
+        options=["近", "中", "远"],
+        default="中",
+    )
+    add(
+        "rad",
+        "radio",
+        "box",
+        label="通道",
+        bind="channel",
+        options=["R", "G", "B"],
+        default="R",
+    )
+    add("sw", "toggle", "box", label="启用对照", bind="compare", default=True)
+    add("ck", "checkbox", "box", label="已记录样本", bind="recorded", default=False)
+    add(
+        "mode",
+        "segments",
+        "controls",
+        label="模式",
+        bind="mode",
+        options=["预览", "测量"],
+        default="预览",
+    )
+    add(
+        "score",
+        "rating",
+        "controls",
+        label="清晰度评分",
+        bind="score",
+        max=5,
+        default=3,
+    )
+    add(
+        "memo",
+        "textarea",
+        "controls",
+        label="观察笔记",
+        bind="memo",
+        placeholder="写下观察到的变化",
+    )
+    add(
+        "feedback",
+        "swatch",
+        "controls",
+        label="{{sample}}",
+        color="{{rgb(level,level,level)}}",
+        detail="{{hex(level,level,level)}}",
+    )
+    add("zero", "button", "controls", label="复位所有参数", action="reset")
+    vals = [
+        {"label": "紫", "value": 48, "color": "violet"},
+        {"label": "蓝", "value": 32, "color": "blue"},
+        {"label": "绿", "value": 20, "color": "teal"},
+    ]
+    add(
+        "curve",
+        "plot",
+        "graphs",
+        title="正弦曲线",
+        xMin=0,
+        xMax=6.28,
+        yMin=-1.1,
+        yMax=1.1,
+        series=[{"label": "sin(x)", "expr": "sin(x)"}],
+    )
+    add("chartgrid", "grid", "graphs", columns=2)
+    add("bars", "bars", "chartgrid", title="分项比较", items=vals)
+    add("pie", "donut", "chartgrid", title="合计占比", items=vals)
+    add("stacked", "segmented-bar", "graphs", title="色彩份额", items=vals, unit="%")
+    add(
+        "dots",
+        "scatter",
+        "graphs",
+        title="测量散点",
+        xLabel="样本序号",
+        yLabel="强度",
+        points=[
+            {"x": i, "y": v, "label": "样本 " + str(i)}
+            for i, v in enumerate([2, 4, 3, 6, 8, 7, 9], 1)
+        ],
+    )
+    add("tiles", "grid", "graphs", columns=2)
+    add(
+        "heat",
+        "heatmap",
+        "tiles",
+        label="强度矩阵",
+        columns=4,
+        values=[0, 3, 5, 2, 4, 8, 9, 3, 2, 5, 7, 2],
+        color="teal",
+        showValues=True,
+    )
+    add(
+        "px",
+        "matrix",
+        "tiles",
+        label="灰度阶梯",
+        size=4,
+        values=[i * 17 for i in range(16)],
+    )
+    add(
+        "drawing",
+        "vector",
+        "graphs",
+        label="矢量图形",
+        width=300,
+        height=70,
+        elements=[
+            {"shape": "circle", "cx": 110, "cy": 35, "r": 25, "fill": "violet"},
+            {
+                "shape": "rect",
+                "x": 148,
+                "y": 10,
+                "width": 54,
+                "height": 49,
+                "rx": 9,
+                "fill": "teal",
+            },
+        ],
+    )
+    add(
+        "process",
+        "diagram",
+        "graphs",
+        title="界面生成流程",
+        nodes=[
+            {"id": "a", "label": "模型描述"},
+            {"id": "b", "label": "运行器"},
+            {"id": "c", "label": "界面控件"},
+        ],
+        edges=[{"from": "a", "to": "b"}, {"from": "b", "to": "c"}],
+    )
+    add("learnstack", "stack", "learn")
+    add("cards", "carousel", "learnstack", bind="slide")
+    add("one", "slide", "cards", label="色带")
+    add(
+        "img",
+        "image",
+        "one",
+        src="/media/palette.svg",
+        alt="六色色带",
+        caption="六种颜色组成的样本色带。",
+    )
+    add("two", "slide", "cards", label="表达式")
+    add("code", "code", "two", language="表达式", code="rgb(gray, gray, gray)")
+    add("metrics", "grid", "learnstack", columns=2)
+    add("metric", "stat", "metrics", label="当前灰度", value="{{level}}", unit="/ 255")
+    add(
+        "prog",
+        "progress",
+        "metrics",
+        label="相对亮度刻度",
+        value="{{round(100*level/255)}}",
+        max=100,
+        unit="%",
+    )
+    add("math", "math", "learnstack", latex=r"I_{norm}=\frac{I}{255}")
+    add(
+        "facts",
+        "table",
+        "learnstack",
+        columns=["8 位值", "含义"],
+        rows=[["0", "黑"], ["128", "中间灰"], ["255", "白"]],
+    )
+    add(
+        "flip",
+        "flashcard",
+        "learnstack",
+        front="8 位可以表示多少个灰度？",
+        back="256 个。",
+        bind="flip",
+    )
+    add(
+        "test",
+        "quiz",
+        "learnstack",
+        question="哪个数对应白色？",
+        options=["0", "128", "255"],
+        answer=2,
+        explanation="8 位灰度的最大值是 255。",
+        bind="answer",
+    )
+    add("more", "details", "learnstack", title="展开学习步骤与记录")
+    add(
+        "steps",
+        "steps",
+        "more",
+        items=[
+            {"title": "调节", "text": "在控件页改变亮度。"},
+            {"title": "核对", "text": "观察灰度值和色块。"},
+        ],
+    )
+    add(
+        "timeline",
+        "timeline",
+        "more",
+        items=[
+            {"label": "第一步", "title": "生成界面", "text": "模型输出组件。"},
+            {"label": "第二步", "title": "保存交互", "text": "控件值写入对话。"},
+        ],
+    )
+    add(
+        "call",
+        "callout",
+        "learnstack",
+        title="试一试",
+        text="更改控件页的亮度，再返回这里检查指标。",
+        tone="teal",
+    )
+    return example(
+        "catalog",
+        "组件图鉴",
+        "组件与排版",
+        "试用基础组件、图表与学习控件。",
+        "layers",
+        "violet",
+        "把可以生成的组件放在一个交互图鉴里。",
+        "可以在四个页签里逐一试用。这些组件都能由模型在新回答里组合。",
+        nodes,
+    )
+
+
+EXAMPLES = {
+    e["key"]: e
+    for e in (
+        WAVE,
+        GRAY,
+        BELL,
+        BEZIER,
+        BUDGET,
+        REVIEW,
+        CONTRAST,
+        KERNEL,
+        catalogue(),
+        example(
+            "styles",
+            "官网样式图鉴",
+            "组件与排版",
+            "对照浏览排版、图表、动效、媒体和行程组件。",
+            "layers",
+            "teal",
+            "把网页生成式界面支持的样式做成一本可操作的图鉴。",
+            "点选页签可直接体验各类样式。行程与媒体页使用本地示例数据。",
+            stylebook(node),
+        ),
+    )
+}

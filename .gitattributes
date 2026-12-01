@@ -1,0 +1,4 @@
+# Bundled dependencies contain literal whitespace inside grammar strings.
+public/assets/app.js -whitespace linguist-generated=true
+public/assets/app.css linguist-generated=true
+public/assets/runtime.js linguist-generated=true
