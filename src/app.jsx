@@ -27,6 +27,7 @@ import "./style.css";
 import "./reference.css";
 
 import "./chat-shell.css";
+import "./series-chart.css";
 const currentRoute = () => {
   const h = window.location.hash.slice(1);
   return h === "new" || h === "gallery" || /^[\w-]+$/.test(h) ? h : "new";

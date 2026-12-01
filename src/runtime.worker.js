@@ -1,3 +1,4 @@
+import { chartDefaults } from "./chart-bindings";
 import { canonical } from "./variants";
 import jsep from "jsep";
 
@@ -219,13 +220,19 @@ const optionInputs = new Set([
 ]);
 function defaultsFor(nodes) {
   const defaults = Object.create(null);
-  const firstChildren = new Map();
-  for (const n of nodes)
-    if (!firstChildren.has(n.parent)) firstChildren.set(n.parent, n);
+  const children = new Map();
+  for (const n of nodes) {
+    if (!children.has(n.parent)) children.set(n.parent, []);
+    children.get(n.parent).push(n);
+  }
   for (const n of nodes) {
     const p = n.props || {},
       kind = canonical(n.type),
       key = p.bind || n.id;
+    if (kind === "chart" && p.layout === "explorer") {
+      Object.assign(defaults, chartDefaults(n.id, p, children.get(n.id)));
+      continue;
+    }
     if (kind === "flight-calendar-modal") {
       for (const name of [
         p.departBind || "departDate",
@@ -262,7 +269,7 @@ function defaultsFor(nodes) {
       continue;
     }
     if (Object.hasOwn(defaults, key)) continue;
-    const first = firstChildren.get(n.id);
+    const first = children.get(n.id)?.[0];
     if (initialValues.has(kind)) defaults[key] = initialValues.get(kind);
     else if (optionInputs.has(kind)) {
       const opt = p.options?.[0];

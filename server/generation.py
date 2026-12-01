@@ -43,6 +43,9 @@ class Records:
 
 def context_for(chat, mid):
     history = [m for m in store.chat_detail(chat)["messages"] if m["id"] != mid][-12:]
+    for message in history:
+        if "displayNodes" in message:
+            message["nodes"] = message["displayNodes"]
     latest = next(
         (m for m in reversed(history) if m["role"] == "assistant" and m["nodes"]), None
     )

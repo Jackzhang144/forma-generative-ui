@@ -3,14 +3,15 @@ import { X, Braces, Layers3, Timer, Box, Copy, Check } from "lucide-react";
 export function Inspector({ message, model, close, warnings = [] }) {
   const [tab, setTab] = useState("tree"),
     [copied, setCopy] = useState(false);
-  const nodes = message?.nodes || [],
+  const original = message?.nodes || [];
+  const nodes = message?.displayNodes ?? original,
     events = message?.events || [];
   const usage = events.filter(
     (e) => e.kind === "usage" && Number.isFinite(e.tokens),
   );
   const depth = new Map([["root", -1]]);
   const source = JSON.stringify(
-    { nodes, state: message?.state || {} },
+    { nodes: original, state: message?.state || {} },
     null,
     2,
   );
@@ -32,6 +33,12 @@ export function Inspector({ message, model, close, warnings = [] }) {
             <strong>
               {message.status === "example" ? "内置交互示例" : model}
             </strong>
+            {message.displayNodes && (
+              <>
+                <small>历史显示</small>
+                <strong>已适配新版图表，“描述”保留原始节点</strong>
+              </>
+            )}
             <small>界面运行器</small>
             <strong>Web Worker</strong>
             {usage.length > 0 && (

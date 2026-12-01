@@ -15,6 +15,7 @@
 | 普通聊天布局和交互 | `src/app.jsx`、`src/chat-shell.jsx`、`src/chat-shell.css` |
 | 新回答中文字、卡片、表格与图表的入场动效 | `src/streaming.jsx`、`src/reference.css` |
 | 示例、图鉴、备用文字版 | `server/examples.py`、`server/stylebook.py`、`server/reading.py` |
+| 数值图表、逐系列流式绘制和分类查询 | `src/series-chart.jsx`、`src/chart-explorer.jsx`、`src/series-chart.css` |
 | 可编辑清单、倒计时及多卡横滑 | `src/activities.jsx`、`src/carousel.jsx`、`serve.py` 中的活动状态校验 |
 
 先改源码，运行 `npm ci` 和 `npm run build` 更新仓库附带的前端产物。只修改服务端时重启 Python 即可。首次运行方式见 [README](README.md)。

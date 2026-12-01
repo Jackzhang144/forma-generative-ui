@@ -376,10 +376,11 @@ def stylebook(node):
         kind="{{chartKind}}",
         title="测量序列",
         labels=["一", "二", "三", "四", "五", "六"],
-        series=data,
         showDots=True,
         unit=" klx",
     )
+    for index, series in enumerate(data):
+        add(f"light-series-{index}", "chart-series", "chart", **series)
     add("note", "plot-overlay", "surface", x=68, y=15, label="午后采样")
     add("pttip", "plot-tooltip", "surface", x=22, y=70, text="相同条件下的两组样本")
     add("cg", "grid", "charts", columns=2)

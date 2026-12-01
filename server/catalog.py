@@ -9,7 +9,7 @@ GROUPS = {
     "layout": "card section grid row stack tabs tab details carousel slide divider spacer".split(),
     "type": "heading text markdown caption badge callout quote list steps table stat progress code math timeline icon link".split(),
     "controls": "slider number input select segments radio toggle button checkbox textarea date color stepper rating popover".split(),
-    "charts": "plot bars donut vector swatch matrix scatter heatmap diagram segmented-bar".split(),
+    "charts": "plot chart-series bars donut vector swatch matrix scatter heatmap diagram segmented-bar".split(),
     "learning": [
         "quiz",
         "flashcard",
@@ -38,7 +38,7 @@ ROUTES = [
         r"波形|示波|正弦|函数|oscillo|sine|waveform|function plot",
         "plot segments slider",
     ),
-    (r"图表|折线|面积图|柱状|比较趋势|chart|graph|bar plot|趋势", "chart bars"),
+    (r"图表|折线|面积图|柱状|比较趋势|chart|graph|bar plot|趋势", "chart chart-series bars"),
     (r"热力图|heatmap|卷积", "heatmap matrix"),
     (r"饼图|环形图|预算|pie chart|donut", "pie-chart donut segmented-bar"),
     (r"流程图|diagram|flowchart|散点|scatter", "diagram scatter"),

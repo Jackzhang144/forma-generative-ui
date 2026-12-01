@@ -32,6 +32,7 @@
   "button": "Action button. label, icon?, action reset/set/send, bind and value for set. For send, message is the next user turn (literal or {{field}} template). In a form, submit:true triggers its action and native validation. disabled?, loading?, size, pill, block, variant solid/outline/ghost.",
   "swatch": "Color field. color (hex or {{rgb(r,g,b)}}), label?, detail?.",
   "plot": "Interactive sampled curves. title?, xMin, xMax, yMin, yMax, xUnit?, yUnit?, series (array of {label, expr, color?}); expr is a formula in x and bound state. animate? true exposes playback; use t (seconds) in formula. theme? dark or light. Use positive ranges.",
+  "chart-series": "One data series. Child of chart. props: label, values (numbers or null for missing data), toggleable?, defaultVisible?, color?, accent?, visibleBind?. Each child draws immediately.",
   "bars": "Horizontal bar chart. title?, items (array of {label,value,color?}), unit?. value may bind via {{expr}}.",
   "donut": "Ring chart. title?, items (array of {label,value,color?}), unit?.",
   "vector": "Custom 2D drawing. width, height, label, background?, elements array of {shape:rect|circle|ellipse|line|polyline|polygon|path|text, ...SVG attributes}. All geometry, label (text nodes), fill, stroke can bind using {{...}}. Use strokeWidth. Colors hex, rgb(), none or palette names.",

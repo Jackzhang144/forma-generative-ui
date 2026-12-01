@@ -12,6 +12,8 @@ import { FragmentView, ChoiceSearch } from "./layers";
 import { outstanding } from "./api";
 import { SemanticTable } from "./semantic-table";
 import { SeriesChart } from "./series-chart";
+import { chartDefaults } from "./chart-bindings";
+import { ChartExplorer } from "./chart-explorer";
 import { MotionMedia } from "./motion-media";
 import { Flight } from "./travel";
 import katex from "katex";
@@ -324,6 +326,7 @@ class WidgetBoundary extends React.Component {
 }
 function hasDefault(n, defaults) {
   return (
+    (n.type === "chart" && n.props?.layout === "explorer") ||
     Object.hasOwn(defaults, n.props?.bind || n.id) ||
     n.children.some((c) => hasDefault(c, defaults))
   );
@@ -577,7 +580,14 @@ function Part({ n, ctx }) {
       );
       break;
     case "chart":
-      view = <SeriesChart p={p} />;
+      view = p.layout === "explorer" ? (
+        <ChartExplorer n={n} ctx={ctx} />
+      ) : (
+        <SeriesChart p={p} children={children} />
+      );
+      break;
+    case "chart-series":
+      view = null;
       break;
     case "table":
       if (children.length) {
@@ -1073,8 +1083,8 @@ export function RenderedUI({
     () =>
       message.preview?.node
         ? [...message.nodes, message.preview.node]
-        : message.nodes,
-    [message.nodes, message.preview?.node],
+        : message.displayNodes ?? message.nodes,
+    [message.nodes, message.displayNodes, message.preview?.node],
   );
   const worker = useRef(null),
     pendingTurn = useRef(null),
@@ -1168,7 +1178,7 @@ export function RenderedUI({
       kind: "issueTurn",
       sourceId,
       submitterId,
-      nodes: message.nodes,
+      nodes: message.displayNodes ?? message.nodes,
       state: { ...message.state, ...outstanding(message.id) },
       time,
     });
@@ -1182,6 +1192,10 @@ export function RenderedUI({
     }
     const selected = {};
     function collect(n) {
+      if (n.type === "chart" && n.props?.layout === "explorer") {
+        for (const key of Object.keys(chartDefaults(n.id, n.props, n.children)))
+          selected[key] = rendered.defaults[key];
+      }
       const key = n.props?.bind || n.id;
       if (Object.hasOwn(rendered.defaults, key))
         selected[key] = rendered.defaults[key];

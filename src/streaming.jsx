@@ -3,8 +3,10 @@ import React, { useLayoutEffect, useRef } from "react";
 const motionPreference =
   "(prefers-reduced-motion: reduce), (forced-colors: active)";
 const layoutTiming = { duration: 320, easing: "cubic-bezier(.2,0,0,1)" };
-const surfaceSelector = ".part-card > .widget-card, .part-box > .ref-box";
-const groupSelector = "tr,.part-grid-item,.part-box > .ref-box > .part-row";
+const surfaceSelector =
+  ".part-card > .widget-card, .part-box > .ref-box, .part-chart > .chart-explorer";
+const groupSelector =
+  "tr,.part-grid-item,.part-box > .ref-box > .part-row,.explorer-legend-item,.explorer-metric";
 const textSelector =
   "p,h1,h2,h3,h4,h5,h6,li,small,td,th,blockquote,.node-text,.node-caption,.node-badge";
 const skipText = [

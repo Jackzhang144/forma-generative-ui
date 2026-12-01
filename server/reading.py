@@ -1,3 +1,14 @@
+def series_row(props):
+    values = props.get("values")
+    if not isinstance(values, list):
+        return ""
+    text = "、".join(
+        str(value) if type(value) in (int, float, str) else "—"
+        for value in values[:96]
+    )
+    return f"- {props.get('label') or '数据系列'}　{text}"
+
+
 def description(nodes):
     """Build a readable, model-independent alternative to the interactive view."""
     lines = []
@@ -75,9 +86,17 @@ def description(nodes):
                     + "　"
                     + " / ".join(choices[:12])
                 )
+        elif kind == "chart-series":
+            lines.append(series_row(p))
         elif kind in ("plot", "chart"):
             series = p.get("series")
-            if isinstance(series, list):
+            if kind == "chart" and p.get("layout") == "explorer":
+                lines.append("### " + str(title or "数据图表"))
+                if isinstance(p.get("labels"), list):
+                    lines.append("横轴　" + "、".join(str(v) for v in p["labels"][:96]))
+                if isinstance(series, list):
+                    lines.extend(series_row(s) for s in series[:8] if isinstance(s, dict))
+            elif isinstance(series, list):
                 labels = [
                     str(s.get("label", "曲线")) for s in series if isinstance(s, dict)
                 ]

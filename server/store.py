@@ -45,6 +45,9 @@ def init(path):
           role TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', nodes TEXT NOT NULL DEFAULT '[]',
           state TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL, events TEXT NOT NULL DEFAULT '[]',
           error TEXT NOT NULL DEFAULT '', created REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS message_views(
+          message_id TEXT PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+          nodes TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS messages_by_chat ON messages(chat,seq);
         CREATE UNIQUE INDEX IF NOT EXISTS one_stream ON messages(chat) WHERE status='streaming';
         """)
@@ -103,7 +106,10 @@ def message(r):
     if out["role"] == "assistant" and out["status"] != "example":
         start = next((e for e in out["events"] if e["kind"] == "start"), {})
         out["model"] = start.get("model") or (OPENAI_MODEL if out["status"] != "streaming" else None)
-    out["fallback"] = description(out["nodes"]) if out["nodes"] else ""
+    display = out.pop("display_nodes", None)
+    if display is not None:
+        out["displayNodes"] = json.loads(display)
+    out["fallback"] = description(out.get("displayNodes", out["nodes"]))
     out.pop("seq", None)
     return out
 
@@ -118,7 +124,9 @@ def chat_detail(chat):
             "messages": [
                 message(r)
                 for r in c.execute(
-                    "SELECT * FROM messages WHERE chat=? ORDER BY seq", (chat,)
+                    """SELECT m.*, v.nodes AS display_nodes FROM messages AS m
+                       LEFT JOIN message_views AS v ON v.message_id=m.id
+                       WHERE m.chat=? ORDER BY m.seq""", (chat,)
                 )
             ],
         }
@@ -162,6 +170,7 @@ def start_turn(chat, prompt, request_id, retry):
                 "UPDATE messages SET text='',nodes='[]',events='[]',state='{}',error='',status='streaming',created=? WHERE id=?",
                 (ts, retry),
             )
+            c.execute("DELETE FROM message_views WHERE message_id=?", (retry,))
             return chat, retry, False
         if not chat:
             chat = ident()
