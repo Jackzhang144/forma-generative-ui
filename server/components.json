@@ -29,7 +29,7 @@
   "segments": "Segmented buttons. label?, bind, options, default.",
   "radio": "Radio options. label, bind, options, default.",
   "toggle": "Switch. label, bind, default (boolean).",
-  "button": "Action button. label, action reset/set, bind and value for set, disabled?, loading?, size, pill, block, variant solid/outline/ghost.",
+  "button": "Action button. label, icon?, action reset/set/send, bind and value for set. For send, message is the next user turn (literal or {{field}} template). In a form, submit:true triggers its action and native validation. disabled?, loading?, size, pill, block, variant solid/outline/ghost.",
   "swatch": "Color field. color (hex or {{rgb(r,g,b)}}), label?, detail?.",
   "plot": "Interactive sampled curves. title?, xMin, xMax, yMin, yMax, xUnit?, yUnit?, series (array of {label, expr, color?}); expr is a formula in x and bound state. animate? true exposes playback; use t (seconds) in formula. theme? dark or light. Use positive ranges.",
   "bars": "Horizontal bar chart. title?, items (array of {label,value,color?}), unit?. value may bind via {{expr}}.",

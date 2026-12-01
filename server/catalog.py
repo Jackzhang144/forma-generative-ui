@@ -57,9 +57,12 @@ ROUTES = [
         "page-snapshot-prose citation-pill youtube legacy-map-thumbnail",
     ),
     (
-        r"表单|标签输入|弹窗|下拉|form|dialog|tag input",
-        "form chip-input host-modal select input",
+        r"表单|填写|填好|提交|学习单|\bform\b",
+        "form input number textarea select",
     ),
+    (r"标签输入|tag input", "form chip-input"),
+    (r"弹窗|dialog", "host-modal"),
+    (r"下拉|dropdown", "select"),
 ]
 CORE = {
     "card",

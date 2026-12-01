@@ -8,6 +8,7 @@ import rehypeHighlight from "rehype-highlight";
 import { Extra, validUrl } from "./more-widgets";
 import { canonical, surface, textStyle, limit } from "./variants";
 import { FragmentView, ChoiceSearch } from "./layers";
+import { outstanding } from "./api";
 import { SemanticTable } from "./semantic-table";
 import { SeriesChart } from "./series-chart";
 import { MotionMedia } from "./motion-media";
@@ -824,20 +825,35 @@ function Part({ n, ctx }) {
         </button>
       );
       break;
-    case "button":
+    case "button": {
+      const submit = p.submit === true;
+      const sends = p.action === "send";
       view = (
         <button
           className="node-button"
-          type="button"
-          disabled={!!(p.disabled || p.loading)}
+          type={submit ? "submit" : "button"}
+          data-turn={sends || submit || undefined}
+          disabled={
+            !!(p.disabled || p.loading || ((sends || submit) && ctx.sending))
+          }
           aria-busy={p.loading || undefined}
-          onClick={() => (p.action === "set" ? change(p.value) : ctx.reset())}
+          onClick={
+            submit
+              ? undefined
+              : () => {
+                  if (sends) ctx.issueTurn(n.id);
+                  else if (p.action === "set") change(p.value);
+                  else ctx.reset();
+                }
+          }
         >
           {p.loading && <span className="ref-mini-spin" />}
-          {str(p.label) || "重置"}
+          {p.icon && <Glyph name={p.icon} size={16} aria-hidden="true" />}
+          {str(p.label) || (sends || submit ? "发送" : "重置")}
         </button>
       );
       break;
+    }
     case "swatch":
       view = (
         <figure className="swatch">
@@ -1029,7 +1045,14 @@ function Part({ n, ctx }) {
     </Wrapper>
   );
 }
-export function RenderedUI({ message, change, onWarnings }) {
+export function RenderedUI({
+  message,
+  change,
+  onWarnings,
+  sendMessage,
+  sending,
+  notice,
+}) {
   const [rendered, setRendered] = useState({
       roots: [],
       defaults: {},
@@ -1046,6 +1069,7 @@ export function RenderedUI({ message, change, onWarnings }) {
     [message.nodes, message.preview?.node],
   );
   const worker = useRef(null),
+    pendingTurn = useRef(null),
     inFlight = useRef(false),
     pending = useRef(null),
     revision = useRef(0),
@@ -1054,6 +1078,7 @@ export function RenderedUI({ message, change, onWarnings }) {
   useEffect(() => {
     let engine;
     const fail = () => {
+      pendingTurn.current = null;
       setBroken(true);
       warningRef.current?.(["界面运行器不可用，已显示文字版"]);
     };
@@ -1065,6 +1090,14 @@ export function RenderedUI({ message, change, onWarnings }) {
     }
     worker.current = engine;
     engine.onmessage = (e) => {
+      if (e.data.kind === "turn") {
+        const action = pendingTurn.current;
+        pendingTurn.current = null;
+        if (!action) return;
+        if (e.data.error) action.notice(e.data.error);
+        else action.sendMessage(e.data.text);
+        return;
+      }
       if (pending.current) {
         engine.postMessage(pending.current);
         pending.current = null;
@@ -1079,6 +1112,7 @@ export function RenderedUI({ message, change, onWarnings }) {
       engine.terminate();
       worker.current = null;
       pending.current = null;
+      pendingTurn.current = null;
       inFlight.current = false;
     };
   }, []);
@@ -1119,6 +1153,18 @@ export function RenderedUI({ message, change, onWarnings }) {
       </section>
     );
   const values = { ...rendered.defaults, ...message.state };
+  function issueTurn(sourceId, submitterId) {
+    if (sending || pendingTurn.current || !worker.current) return;
+    pendingTurn.current = { sendMessage, notice };
+    worker.current.postMessage({
+      kind: "issueTurn",
+      sourceId,
+      submitterId,
+      nodes: message.nodes,
+      state: { ...message.state, ...outstanding(message.id) },
+      time,
+    });
+  }
   const reset = (root) => {
     play(null);
     setTime(0);
@@ -1141,6 +1187,8 @@ export function RenderedUI({ message, change, onWarnings }) {
     values,
     defaults: rendered.defaults,
     change,
+    issueTurn,
+    sending,
     reset,
     playing,
     play,

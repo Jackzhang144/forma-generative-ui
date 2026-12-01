@@ -10,6 +10,8 @@ import {
   FlaskConical,
   Code2,
   Shapes,
+  Lightbulb,
+  Send,
 } from "lucide-react";
 const icons = {
   wave: Activity,
@@ -21,6 +23,8 @@ const icons = {
   flask: FlaskConical,
   code: Code2,
   controls: SlidersHorizontal,
+  lightbulb: Lightbulb,
+  send: Send,
 };
 export function Glyph({ name, size = 20, ...rest }) {
   const Icon = icons[name] || Shapes;

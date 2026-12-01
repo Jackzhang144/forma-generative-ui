@@ -54,14 +54,14 @@ const timers = new Map(),
   prefix = "forma.pending.";
 function remember(id) {
   try {
-    const data = { ...inflight.get(id), ...pending.get(id) };
+    const data = outstanding(id);
     if (Object.keys(data).length)
       localStorage.setItem(prefix + id, JSON.stringify(data));
     else localStorage.removeItem(prefix + id);
   } catch {}
 }
 export function outstanding(id) {
-  return { ...inflight.get(id), ...pending.get(id) };
+  return { ...inflight.get(id)?.changes, ...pending.get(id) };
 }
 export function queueState(id, changes) {
   pending.set(id, { ...pending.get(id), ...changes });
@@ -72,13 +72,19 @@ export function queueState(id, changes) {
     setTimeout(() => flush(id), 160),
   );
 }
-async function flush(id, unload = false) {
+function flush(id, unload = false) {
   clearTimeout(timers.get(id));
   timers.delete(id);
   const delta = pending.get(id);
-  if (!delta || inflight.has(id)) return;
+  if (inflight.has(id)) return inflight.get(id).done;
+  if (!delta) return;
   pending.delete(id);
-  inflight.set(id, delta);
+  const write = { changes: delta };
+  inflight.set(id, write);
+  write.done = saveState(id, delta, unload);
+  return write.done;
+}
+async function saveState(id, delta, unload) {
   let failed = false;
   try {
     await api(
@@ -107,6 +113,11 @@ async function flush(id, unload = false) {
     remember(id);
     if (pending.has(id) && !failed) flush(id, unload);
   }
+}
+export async function flushState(id) {
+  // An earlier write may already be in flight when a user submits the form.
+  await inflight.get(id)?.done;
+  await flush(id);
 }
 export function flushAll(unload = false) {
   for (const id of pending.keys()) flush(id, unload);

@@ -55,6 +55,7 @@ const functions = Object.assign(Object.create(null), {
   clamp,
   fixed: (value, digits = 0) =>
     Number(value).toFixed(clamp(Number(digits) || 0, 0, 7)),
+  trim: (value) => String(value ?? "").trim(),
   rgb: (r, g, b) => "rgb(" + channel(r, g, b).join(",") + ")",
   hex: (r, g, b) =>
     "#" +
@@ -296,6 +297,42 @@ function plot(p, env, warnings) {
   if (y1 <= y0) y1 = y0 + 1;
   return { ...p, xMin: x0, xMax: x1, yMin: y0, yMax: y1, series: computed };
 }
+// A click captures its own state. The previously rendered tree can still be one
+// edit behind when the user types a character and immediately presses Enter.
+function turnMessage({ nodes, sourceId, submitterId }, env) {
+  const source = nodes.find((node) => node.id === sourceId);
+  const submitter =
+    submitterId && nodes.find((node) => node.id === submitterId);
+  if (
+    !source ||
+    !["button", "form"].includes(source.type) ||
+    source.props?.action !== "send"
+  )
+    return { error: "这个控件没有设置发送动作。" };
+
+  const warnings = new Set();
+  for (const node of [source, submitter]) {
+    if (!node) continue;
+    const p = node.props;
+    if (
+      resolve(p.disabled, env, warnings) ||
+      resolve(p.loading, env, warnings) ||
+      resolve(p.visible, env, warnings) === false
+    )
+      return { error: "当前内容还不能提交，请检查已填写的字段。" };
+  }
+  const template = source.props.message;
+  const value =
+    typeof template === "string" ? resolve(template, env, warnings) : null;
+  if (warnings.size) return { error: "发送内容中有无法读取的字段或表达式。" };
+  if (
+    !["string", "number", "boolean"].includes(typeof value) ||
+    !String(value).trim()
+  )
+    return { error: "发送内容为空，请填写后重试。" };
+  return { text: String(value) };
+}
+
 self.onmessage = ({ data }) => {
   try {
     const { nodes = [], state = {}, time = 0, revision } = data;
@@ -306,6 +343,10 @@ self.onmessage = ({ data }) => {
       e: Math.E,
       t: time,
     });
+    if (data.kind === "issueTurn") {
+      self.postMessage({ kind: "turn", ...turnMessage(data, env) });
+      return;
+    }
     const warnings = new Set(),
       roots = [],
       map = new Map();
@@ -332,6 +373,10 @@ self.onmessage = ({ data }) => {
       warnings: [...warnings].slice(0, 8),
     });
   } catch {
+    if (data.kind === "issueTurn") {
+      self.postMessage({ kind: "turn", error: "无法读取本次要发送的内容。" });
+      return;
+    }
     self.postMessage({
       revision: data.revision,
       roots: [],

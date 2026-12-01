@@ -801,6 +801,51 @@ def catalogue():
     )
 
 
+STUDY = example(
+    "study",
+    "互动学习单",
+    "学习与练习",
+    "点击发送一个问题，或填写学习主题和时长后继续对话。",
+    "book",
+    "teal",
+    "做一张学习单，可以用快捷按钮提问，也可以把填写的主题和学习时长发到对话里。",
+    "点“举个例子”可以直接提问。也可以填写学习单，核对预览后发送。",
+    [
+        node("card", "card", title="互动学习单"),
+        node(
+            "quick", "button", "card",
+            label="举个例子", icon="lightbulb", block=True,
+            action="send", message="请举一个节奏的例子",
+        ),
+        node("divider", "divider", "card"),
+        node(
+            "plan", "form", "card",
+            action="send", message="主题：{{trim(topic)}}\n时长：{{minutes}} 分钟",
+        ),
+        node(
+            "topicInput", "input", "plan",
+            label="学习主题", bind="topic", required=True,
+            placeholder="例如：节奏、数学、英语",
+        ),
+        node(
+            "duration", "number", "plan",
+            label="学习时长（分钟）", bind="minutes",
+            min=1, max=180, step=1, default=15, required=True,
+        ),
+        node("previewLabel", "caption", "plan", text="发送预览"),
+        node(
+            "preview", "text", "plan",
+            text="主题：{{trim(topic) || '待填写'}}\n时长：{{minutes}} 分钟",
+        ),
+        node(
+            "sendPlan", "button", "plan",
+            label="发出学习单", icon="send", submit=True, block=True,
+            disabled="{{!trim(topic) || minutes < 1 || minutes > 180}}",
+        ),
+    ],
+)
+
+
 EXAMPLES = {
     e["key"]: e
     for e in (
@@ -812,6 +857,7 @@ EXAMPLES = {
         REVIEW,
         CONTRAST,
         KERNEL,
+        STUDY,
         catalogue(),
         example(
             "styles",

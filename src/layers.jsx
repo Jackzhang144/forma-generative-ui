@@ -264,7 +264,15 @@ export function Deck({ n, renderChild, value, change }) {
     </section>
   );
 }
-export function FragmentView({ n, kids, value, change, renderChild }) {
+function hasSubmitButton(node) {
+  return node.children.some(
+    (child) =>
+      (child.type === "button" && child.props.submit === true) ||
+      (child.type !== "form" && hasSubmitButton(child)),
+  );
+}
+
+export function FragmentView({ n, kids, value, change, renderChild, ctx }) {
   const p = n.props,
     t = n.type;
   switch (t) {
@@ -324,25 +332,43 @@ export function FragmentView({ n, kids, value, change, renderChild }) {
           {kids}
         </div>
       );
-    case "form":
+    case "form": {
+      const sends = p.action === "send";
       return (
         <form
           className="ref-form"
+          data-send-form={sends || undefined}
+          style={sends ? surface(p) : undefined}
           onSubmit={(e) => {
             e.preventDefault();
-            change(true);
+            if (sends) {
+              const button = e.nativeEvent.submitter;
+              ctx.issueTurn(
+                n.id,
+                button?.closest('[data-component="button"]')?.dataset.node,
+              );
+            } else {
+              change(true);
+            }
           }}
           onChange={() => {
-            if (value) change(false);
+            if (!sends && value) change(false);
           }}
         >
           {kids}
-          <button type="submit" className="ref-action">
-            {p.label || "保存"}
-          </button>
-          {value && <output>已保存</output>}
+          {!hasSubmitButton(n) && (
+            <button
+              type="submit"
+              className={sends ? "node-button" : "ref-action"}
+              disabled={p.disabled || (sends && ctx.sending)}
+            >
+              {p.label || (sends ? "发送" : "保存")}
+            </button>
+          )}
+          {!sends && value && <output>已保存</output>}
         </form>
       );
+    }
     case "pressable":
       return (
         <div className="ref-pressable">

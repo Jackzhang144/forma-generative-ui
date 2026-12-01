@@ -7,7 +7,7 @@
     "flow-item": "An item in a wrap layout, optional label and children.",
     "grid-item": "An item in grid or bento. span (columns), children.",
     "stack-item": "An optional overlay inside stack with placement top-left/top-right/bottom-left/bottom-right/center; children.",
-    "form": "Local form grouping controls. label for submit, bind for submitted status, children.",
+    "form": "Group of controls. action:'send' with message:'Topic: {{topic}}\\nMinutes: {{minutes}}' sends the filled template as a new user turn on submit. Put required:true on fields; add a button with submit:true (or set label on form for its automatic button). Without action:'send', submission updates the local saved flag in bind.",
     "pressable": "Clickable surface. label, bind, value?, disabled?, children. Toggles or sets bound state.",
     "carousel-item": "A page inside carousel, label and children.",
     "carousel-media-item": "A carousel page with src, alt, label, caption and optional children."

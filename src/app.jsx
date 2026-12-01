@@ -19,6 +19,7 @@ import {
   generate,
   queueState,
   outstanding,
+  flushState,
   flushAll,
   restorePending,
 } from "./api";
@@ -60,6 +61,7 @@ function App() {
     scroll = useRef(null),
     stick = useRef(false),
     input = useRef(null),
+    submitting = useRef(new Set()),
     lastChat = useRef("example-wave"),
     noticeTimer = useRef(),
     loaded = useRef(new Map());
@@ -248,9 +250,20 @@ function App() {
       notice(e.message);
     }
   }
-  async function submit(retry) {
-    const text = draft.trim();
-    if ((!text && !retry) || live || isGallery) return;
+  async function submit({ retry, message, sourceId } = {}) {
+    const text = retry ? "" : (message ?? draft).trim();
+    if (
+      (!text && !retry) ||
+      live ||
+      isGallery ||
+      active.current !== route ||
+      submitting.current.has(route)
+    )
+      return;
+    if (Array.from(text).length > 5000) {
+      notice("消息最多可发送 5000 个字符，请缩短填写内容。");
+      return;
+    }
     const rid = crypto.randomUUID(),
       mid = retry || rid;
     let id = isNew ? "draft-" + rid : route;
@@ -268,31 +281,38 @@ function App() {
     };
     const next = isNew ? { id, title: text.slice(0, 27), messages: [] } : page;
     if (!next) return;
-    setPages((old) => ({
-      ...old,
-      [id]: {
-        ...next,
-        messages: retry
-          ? next.messages.map((m) => (m.id === mid ? assistant : m))
-          : [
-              ...next.messages,
-              {
-                id: "u-" + rid,
-                role: "user",
-                text,
-                status: "done",
-                created: Date.now() / 1000,
-              },
-              assistant,
-            ],
-      },
-    }));
+    let lockKey = route;
+    submitting.current.add(lockKey);
+    setPages((old) => {
+      const current = old[id] ?? next;
+      return {
+        ...old,
+        [id]: {
+          ...current,
+          messages: retry
+            ? current.messages.map((m) => (m.id === mid ? assistant : m))
+            : [
+                ...current.messages,
+                {
+                  id: "u-" + rid,
+                  role: "user",
+                  text,
+                  status: "done",
+                  created: Date.now() / 1000,
+                },
+                assistant,
+              ],
+        },
+      };
+    });
     setBusy((old) => ({ ...old, [id]: true }));
-    setDrafts((old) => ({ ...old, [route]: "" }));
+    if (message === undefined && !retry)
+      setDrafts((old) => ({ ...old, [route]: "" }));
     if (isNew) go(id, true);
     stick.current = true;
     let established = false;
     try {
+      if (sourceId) await flushState(sourceId);
       await generate(
         {
           chatId: isNew ? null : route,
@@ -307,6 +327,9 @@ function App() {
             id = data.chatId;
             established = true;
             if (prev !== id) {
+              submitting.current.delete(lockKey);
+              lockKey = id;
+              submitting.current.add(lockKey);
               setPages((old) => {
                 const result = { ...old, [id]: { ...old[prev], id } };
                 delete result[prev];
@@ -376,11 +399,13 @@ function App() {
         setDrafts((old) => ({ ...old, new: text }));
         if (active.current === id) go("new", true);
       } else {
-        if (!retry) setDrafts((old) => ({ ...old, [id]: text }));
+        if (!retry && message === undefined)
+          setDrafts((old) => ({ ...old, [id]: text }));
         await loadPage(id);
       }
       notice(e.message || "生成请求失败");
     } finally {
+      submitting.current.delete(lockKey);
       setBusy((old) => {
         const v = { ...old };
         delete v[id];
@@ -571,6 +596,11 @@ function App() {
                           (!!m.nodes?.length || !!m.preview?.node) && (
                             <RenderedUI
                               message={m}
+                              sending={live}
+                              sendMessage={(text) =>
+                                submit({ message: text, sourceId: m.id })
+                              }
+                              notice={notice}
                               change={(changes) => stateChange(m.id, changes)}
                               onWarnings={(v) => setWarnings(m.id, v)}
                             />
@@ -601,7 +631,7 @@ function App() {
                           i === messages.length - 1 && (
                             <button
                               className="retry"
-                              onClick={() => submit(m.id)}
+                              onClick={() => submit({ retry: m.id })}
                             >
                               <RotateCcw size={14} />
                               重新生成

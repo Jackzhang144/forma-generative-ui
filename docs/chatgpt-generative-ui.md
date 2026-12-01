@@ -105,6 +105,31 @@ Forma 可通过 OpenAI 或 DeepSeek 官方的 Responses API 生成回答。本�
 
 前端只观察正在生成的这条回答。即使下一批数据提早到达，正在显示的 Worker 结果也能先绘出，后续再更新。最后一批节点落到 DOM 后即停止安排入场效果。所以拖动控件和重开历史回答都直接显示当前内容。浏览器开启“减少动态效果”或强制颜色模式时仍然分批展示数据，跳过这些装饰动效。[入场渲染](../src/streaming.jsx) · [Worker 和组件树](../src/runtime.worker.js)
 
+## 从回答里的按钮发出下一条消息
+
+在已登录的 ChatGPT 网页端新建一条实验对话，让模型生成一张学习单。Chrome DevTools 的 Network 面板中，可以在生成请求的 EventStream 里看到按钮的 `onClick` 和表单的 `onSubmit` 都调用了 `GenUI.issueNewTurn(...)`。快捷按钮传入固定文字。表单先拼接主题、换行、时长与单位，再把结果传给同一个动作。表单里实际渲染的提交按钮是 `<button type="submit">`。[当次网页端渲染器模块](https://chatgpt.com/cdn/assets/startup-v2/optimized/assets/async/656837.fb8f03b743.js)
+
+填写“切分节奏”和 23 后点击“发出学习单”，对话立即多出下面这条用户消息，Network 中的对话生成请求从 1 条增至 2 条。随后点原回答里的“举个例子”，第 3 条请求发送了固定问题。再次实测时，在聊天输入框预先写入一段草稿，快捷提问发出后草稿仍在。
+
+```text
+主题：切分节奏
+时长：23 分钟
+```
+
+Forma 用自己的 NDJSON 协议表达相同的行为。下面是缩短的完整示例，`message` 给出要发送的正文，`label` 给出按钮上可见的文字。
+
+```ndjson
+{"id":"example","parent":"root","type":"button","props":{"label":"举个例子","action":"send","message":"请举一个节奏的例子"}}
+{"id":"plan","parent":"root","type":"form","props":{"action":"send","message":"主题：{{topic}}\n时长：{{minutes}} 分钟"}}
+{"id":"topicField","parent":"plan","type":"input","props":{"label":"学习主题","bind":"topic","required":true}}
+{"id":"duration","parent":"plan","type":"number","props":{"label":"学习时长（分钟）","bind":"minutes","min":1,"max":180,"default":15,"required":true}}
+{"id":"send","parent":"plan","type":"button","props":{"label":"发出学习单","submit":true,"disabled":"{{!trim(topic)}}"}}
+```
+
+1. 输入时，控件更新这条回答的绑定值。Worker 可以用相同的绑定显示发送预览。提交走浏览器的表单校验，必填项、数值范围和回车提交与原生输入框一致。[表单与提交按钮](../src/layers.jsx)
+2. 点击发送时，前端把该回答此刻的值交给 Worker，再展开一次消息模板。这样即使刚输入最后一个字就按回车，也会用上最新的值。填写内容中的引号、换行和花括号作为普通文字保留。[模板求值](../src/runtime.worker.js) · [控件事件](../src/widgets.jsx)
+3. 聊天页面沿用手动发送的流程，把结果追加为当前对话里的用户消息，并发起一轮生成。正在生成时会拦住重复提交。重开旧回答仍可点它的按钮，填过的值也能恢复。只有用户实际提交才发起这轮生成。[聊天发送流程](../src/app.jsx) · [本机学习单](http://127.0.0.1:8765/#example-study)
+
 ## 模型怎样自己画 SVG
 
 灯塔实验只指定小岛、海浪、扇形光束、画面文字“LUMA 17”和角度滑块，坐标和形状留给模型。网页端响应流里陆续出现了 `<path>` 的坐标和 `<text>` 的内容。最终可见的元素是一个 `<img>`，其 `src` 是编码过的 SVG 图片。解码后得到 `viewBox="0 0 360 310"`、23 个 path 和 5 个渐变。将角度从 25° 调到 26°，光束的变换从 `rotate(-25 124 104)` 变为 `rotate(-26 124 104)`，生成请求数量保持不变。

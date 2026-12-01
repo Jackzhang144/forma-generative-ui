@@ -36,6 +36,12 @@ def description(nodes):
             lines.append(
                 f"- {title or '滑块'}　{p.get('min', 0)}–{p.get('max', 100)} {p.get('unit', '')}".rstrip()
             )
+        elif kind in ("button", "form") and p.get("action") == "send":
+            message = p.get("message")
+            if isinstance(message, str) and "{{" not in message and message.strip():
+                lines.append(f"- {title or '发送'}将发送“{message}”")
+            else:
+                lines.append(f"- {title or '提交'}会把填写的内容发到当前对话。")
         elif kind in (
             "radio",
             "radio-group",
